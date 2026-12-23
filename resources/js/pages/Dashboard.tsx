@@ -20,15 +20,15 @@ export default function Dashboard() {
               <span className="grid size-11 place-items-center rounded-xl bg-[#F5C542] text-xl font-black text-[#171717]">ن</span>
               <span><strong className="block text-lg">نبض</strong><small className="text-xs text-slate-400">OMA PULSE</small></span>
             </a>
-            <div className="flex items-center gap-3"><a href="/dashboard" className="rounded-xl bg-[#F5C542] px-4 py-2.5 text-xs font-bold text-[#171717] hover:bg-[#ffdc72]">معاينة لوحة المراقبة <ArrowUpLeft className="mr-1 inline" size={14}/></a><span className="hidden rounded-full border border-[#F5C542]/30 bg-[#F5C542]/10 px-3 py-1.5 text-xs text-[#F5C542] sm:inline">نسخة التأسيس</span></div>
+            <div className="flex items-center gap-3"><a href="/dashboard" className="rounded-xl bg-[#F5C542] px-4 py-2.5 text-xs font-bold text-[#171717] hover:bg-[#ffdc72]">ابدأ تجربة المنتج <ArrowUpLeft className="mr-1 inline" size={14}/></a><span className="hidden rounded-full border border-[#F5C542]/30 bg-[#F5C542]/10 px-3 py-1.5 text-xs text-[#F5C542] sm:inline">تجربة تفاعلية</span></div>
           </header>
           <section className="grid gap-10 py-14 lg:grid-cols-[1.15fr_.85fr] lg:items-center lg:py-20">
             <div>
-              <p className="mb-4 flex items-center gap-2 text-sm font-bold text-[#F5C542]"><Waves size={17}/> رؤية تشغيلية أوضح، من تدفق واحد</p>
+              <p className="mb-4 flex items-center gap-2 text-sm font-bold text-[#F5C542]"><Waves size={17}/> راقب الأحداث، أنشئ مشروعاً، وجرّب التنبيهات بنفسك.</p>
               <h1 className="max-w-3xl text-4xl font-black leading-[1.4] sm:text-5xl lg:text-6xl">افهم ما يحدث في أنظمتك، <span className="text-[#F5C542]">لحظة بلحظة.</span></h1>
               <p className="mt-6 max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">نبض منصة لمراقبة الأحداث التشغيلية. تجمع الأحداث من خدماتك وتجهزها للتحليل، لتساعد فريقك على اكتشاف المشكلات وفهمها والاستجابة لها مبكراً.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <a href="/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-[#F5C542] px-5 py-3 font-bold text-[#171717] hover:bg-[#ffdc72]">استكشف لوحة المراقبة <ArrowUpLeft size={18}/></a>
+                <a href="/dashboard" className="inline-flex items-center gap-2 rounded-xl bg-[#F5C542] px-5 py-3 font-bold text-[#171717] hover:bg-[#ffdc72]">جرّب نبض بنفسك <ArrowUpLeft size={18}/></a>
                 <a href="#كيف-يعمل" className="rounded-xl border border-white/15 px-5 py-3 font-semibold text-slate-200 hover:bg-white/5">كيف يعمل نبض؟</a>
                 <a href="https://github.com/Omar-M-Ahmad/OMA-Pulse" className="rounded-xl border border-white/15 px-5 py-3 font-semibold text-slate-200 hover:bg-white/5">مستودع المشروع</a>
               </div>
