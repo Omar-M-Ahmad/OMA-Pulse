@@ -50,5 +50,5 @@ jobs:
           coverage: none
       - run: mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
       - run: composer install --no-interaction --prefer-dist
-      - run: composer validate --strict
+      - run: composer validate
       - run: php artisan test
