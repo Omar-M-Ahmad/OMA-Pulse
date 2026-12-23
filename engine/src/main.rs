@@ -119,12 +119,7 @@ async fn ingest_event(
         );
     }
 
-    if input.event_name.trim().is_empty()
-        || input.event_name.len() > 160
-        || input.source.trim().is_empty()
-        || input.source.len() > 120
-        || !input.attributes.is_object()
-    {
+    if validate_event(&input).is_err() {
         return api_error(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid_event",
@@ -170,6 +165,26 @@ async fn ingest_event(
         .into_response()
 }
 
+fn validate_event(input: &EventInput) -> Result<(), &'static str> {
+    if input.event_name.trim().is_empty() {
+        return Err("event_name is required");
+    }
+    if input.event_name.len() > 160 {
+        return Err("event_name exceeds 160 bytes");
+    }
+    if input.source.trim().is_empty() {
+        return Err("source is required");
+    }
+    if input.source.len() > 120 {
+        return Err("source exceeds 120 bytes");
+    }
+    if !input.attributes.is_object() {
+        return Err("attributes must be a JSON object");
+    }
+
+    Ok(())
+}
+
 fn authorized(headers: &HeaderMap, expected: &str) -> bool {
     let Some(value) = headers
         .get(header::AUTHORIZATION)
@@ -208,3 +223,96 @@ async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
     info!("shutdown signal received");
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    fn valid_event() -> EventInput {
+        EventInput {
+            event_name: "user.signed_in".into(),
+            source: "web-app".into(),
+            occurred_at: "2026-12-23T12:00:00Z".parse().unwrap(),
+            attributes: serde_json::json!({"user_id": "usr_123"}),
+        }
+    }
+
+    #[test]
+    fn accepts_a_valid_event() {
+        assert!(validate_event(&valid_event()).is_ok());
+    }
+
+    #[test]
+    fn rejects_an_empty_event_name() {
+        let mut event = valid_event();
+        event.event_name = "   ".into();
+        assert_eq!(validate_event(&event), Err("event_name is required"));
+    }
+
+    #[test]
+    fn rejects_an_event_name_over_the_limit() {
+        let mut event = valid_event();
+        event.event_name = "x".repeat(161);
+        assert_eq!(
+            validate_event(&event),
+            Err("event_name exceeds 160 bytes")
+        );
+    }
+
+    #[test]
+    fn rejects_an_empty_source() {
+        let mut event = valid_event();
+        event.source.clear();
+        assert_eq!(validate_event(&event), Err("source is required"));
+    }
+
+    #[test]
+    fn rejects_a_source_over_the_limit() {
+        let mut event = valid_event();
+        event.source = "x".repeat(121);
+        assert_eq!(validate_event(&event), Err("source exceeds 120 bytes"));
+    }
+
+    #[test]
+    fn rejects_non_object_attributes() {
+        let mut event = valid_event();
+        event.attributes = serde_json::json!(["not", "an", "object"]);
+        assert_eq!(
+            validate_event(&event),
+            Err("attributes must be a JSON object")
+        );
+    }
+
+    #[test]
+    fn accepts_the_configured_bearer_token() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer test-secret"),
+        );
+        assert!(authorized(&headers, "test-secret"));
+    }
+
+    #[test]
+    fn rejects_missing_or_invalid_bearer_tokens() {
+        assert!(!authorized(&HeaderMap::new(), "test-secret"));
+
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Basic test-secret"),
+        );
+        assert!(!authorized(&headers, "test-secret"));
+    }
+
+    #[test]
+    fn rejects_a_wrong_bearer_token() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer wrong-secret"),
+        );
+        assert!(!authorized(&headers, "test-secret"));
+    }
+}
+
