@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Activity, ArrowDownRight, ArrowRight, Bell, CheckCircle2, ChevronDown, CircleHelp, Clock3, Command, Database, Filter, LayoutDashboard, Search, Settings2, ShieldAlert, Signal, SlidersHorizontal, Workflow } from "lucide-react";
+import { Activity, ArrowRight, Bell, CheckCircle2, ChevronDown, CircleHelp, Clock3, Command, Database, Filter, LayoutDashboard, Search, Settings2, ShieldAlert, Signal, SlidersHorizontal, Workflow } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "لوحة المراقبة",
