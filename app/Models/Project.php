@@ -1,0 +1,11 @@
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+class Project extends Model {
+    protected $fillable = ['organization_id', 'name', 'environment'];
+    public function organization(): BelongsTo { return $this->belongsTo(Organization::class); }
+    public function apiKeys(): HasMany { return $this->hasMany(ProjectApiKey::class); }
+    public function alertRules(): HasMany { return $this->hasMany(AlertRule::class); }
+}

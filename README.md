@@ -16,65 +16,52 @@
 - Inertia.js وReact 19 وTypeScript: واجهة تفاعلية عربية باتجاه RTL.
 - Vite: بناء أصول الواجهة.
 - Rust وAxum وTokio: محرك استقبال الأحداث.
-- PostgreSQL: البيانات العلائقية.
+- PostgreSQL: بيانات الحسابات ومساحات العمل والمشاريع ومفاتيح API وقواعد التنبيه.
 - Redis: التخزين المؤقت والتنسيق.
 - ClickHouse: تخزين الأحداث والتحليلات.
 
 ## حالة التنفيذ
 
-المشروع في مرحلة التأسيس. يتضمن المستودع واجهة تعريفية، ومعاينة لوحة مراقبة ببيانات توضيحية ثابتة، وتطبيق Laravel/Inertia/React، ومحرك Rust أولياً، ومخطط ClickHouse محلياً.
+يتضمن المستودع واجهة تعريفية، ومساحة تجربة تفاعلية محلية، ومحرك Rust أولياً، ومخطط ClickHouse، وطبقة تحكم خادمية أولية للحسابات ومساحات العمل والمشاريع ومفاتيح API وقواعد التنبيه.
 
-**تنبيه:** صفحة `/dashboard` تعرض أرقاماً وأحداثاً افتراضية لأغراض العرض فقط. لا تتصل هذه البيانات بمحرك Rust أو ClickHouse، ولا تمثل مستخدمين أو أحداثاً حقيقية. كما أن إدارة الحسابات والمؤسسات والتنبيهات والتحليلات الحية لم تكتمل بعد.
+**حدود النسخة الحالية:** لوحة /dashboard ما زالت مساحة تجربة محلية تستخدم localStorage وبيانات توضيحية. واجهات الحسابات والمشاريع وقواعد التنبيه الجديدة تعمل عبر API خادمي وتتطلب جلسة مستخدم وقاعدة PostgreSQL. استقبال الأحداث متعدد المشاريع وربط مفاتيح المشاريع بمحرك Rust وتقييم قواعد التنبيه وإرسال الإشعارات لم تكتمل بعد.
 
 ## تشغيل محلي
 
 المتطلبات: PHP 8.2+، Composer 2، Node.js 22+، npm، Rust stable، Docker Compose.
 
-1. استنسخ المستودع:
-   `git clone https://github.com/Omar-M-Ahmad/OMA-Pulse.git`
-2. ادخل المجلد:
-   `cd OMA-Pulse`
-3. انسخ إعدادات Laravel:
-   `cp .env.example .env`
-4. جهز مجلدات Laravel:
-   `mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs`
-5. ثبّت اعتماديات PHP:
-   `composer install`
-6. أنشئ مفتاح التطبيق:
-   `php artisan key:generate`
-7. ثبّت اعتماديات الواجهة:
-   `npm install`
-8. شغّل الخدمات المحلية:
-   `docker compose up -d postgres redis clickhouse`
-9. شغّل Laravel:
-   `php artisan serve --host=0.0.0.0 --port=8000`
-10. شغّل Vite في نافذة أخرى:
-    `npm run dev`
-11. افتح `http://localhost:8000`، ثم افتح `http://localhost:8000/dashboard` لمعاينة لوحة المراقبة.
+1. استنسخ المستودع: git clone https://github.com/Omar-M-Ahmad/OMA-Pulse.git
+2. ادخل المجلد: cd OMA-Pulse
+3. انسخ إعدادات Laravel: cp .env.example .env
+4. جهز مجلدات Laravel: mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
+5. ثبّت اعتماديات PHP: composer install
+6. أنشئ مفتاح التطبيق: php artisan key:generate
+7. ثبّت اعتماديات الواجهة: npm install
+8. شغّل الخدمات المحلية: docker compose up -d postgres redis clickhouse
+9. نفّذ ترحيلات قاعدة البيانات: php artisan migrate
+10. شغّل Laravel: php artisan serve --host=0.0.0.0 --port=8000
+11. شغّل Vite في نافذة أخرى: npm run dev
+12. افتح http://localhost:8000 ثم /dashboard للمعاينة.
 
-لتشغيل محرك Rust، انسخ `engine/.env.example` إلى `engine/.env`، ثم نفّذ `cargo run` من مجلد `engine` بعد تشغيل ClickHouse.
+## واجهات API الخادمية
 
-## معاينة لوحة المراقبة
+تستخدم /api/* جلسة Laravel وCSRF، وليست مفاتيح API للمطورين. راجع docs/architecture/control-plane.md للمسارات ونموذج الأمان.
 
-- الصفحة الرئيسية: `/`
-- لوحة المراقبة التجريبية: `/dashboard`
-- تتضمن بطاقات مؤشرات، ومخطط حركة أحداث، وتنبيهات، ومصادر بيانات، وجدول أحداث قابل للبحث والتصفية.
-- جميع الأرقام ثابتة وموسومة بوضوح بأنها تجريبية.
+لتشغيل محرك Rust، انسخ engine/.env.example إلى engine/.env، ثم نفّذ cargo run من مجلد engine بعد تشغيل ClickHouse.
 
 ## الاختبارات
 
-- الواجهة: `npm run lint`، `npm run typecheck`، `npm run build`.
-- Laravel: `composer validate`، `php artisan test`.
-- Rust: `cargo fmt --all`، `cargo clippy --all-targets --all-features -- -D warnings`، `cargo test`.
+- الواجهة: npm run lint، npm run typecheck، npm run build.
+- Laravel: composer validate، php artisan test.
+- Rust: cargo fmt --all، cargo clippy --all-targets --all-features -- -D warnings، cargo test.
 
 ## النشر
 
-راجع [دليل النشر على Render](docs/deployment-render.md). يحتوي المستودع على `render.yaml` لمعاينة واجهة بخدمة ويب مجانية واحدة، مرتبطة بالفرع `main`. لا تُنشأ قواعد بيانات مستضافة ضمن هذه المعاينة. لا تعتبرها نظاماً إنتاجياً أو مسار استقبال أحداث فعلياً.
+راجع docs/deployment-render.md. معاينة Render الحالية خدمة ويب مجانية واحدة من دون قاعدة بيانات مستضافة. لا تنشر مسارات الحسابات/المشاريع على بيئة لا تحتوي PostgreSQL دائماً؛ نظام الملفات في الخدمة المجانية ليس بديلاً عن قاعدة بيانات مستمرة.
 
 ## المصطلحات
 
-راجع [دليل المصطلحات العربية](docs/terminology.md) للحفاظ على اتساق النصوص والمفاهيم داخل المنتج.
-
-راجع [عقد واجهة استقبال الأحداث](docs/api/event-ingestion.md) لمعرفة بنية الطلبات والمصادقة والاستجابات والأخطاء المدعومة حالياً.
+راجع docs/terminology.md للحفاظ على اتساق النصوص والمفاهيم داخل المنتج.
+راجع docs/api/event-ingestion.md لمعرفة عقد محرك Rust الحالي.
 
 صُمّم وطُوّر بواسطة **Omar Ahmad — OMA**.

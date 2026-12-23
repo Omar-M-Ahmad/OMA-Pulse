@@ -1,0 +1,42 @@
+<?php
+namespace Tests\Feature;
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+class WorkspaceApiTest extends TestCase {
+    use RefreshDatabase;
+    public function test_registration_creates_a_user_and_an_organization(): void {
+        $this->postJson('/api/register', [
+            'name' => 'Omar Ahmad', 'email' => 'omar@example.com',
+            'password' => 'a-secure-password', 'password_confirmation' => 'a-secure-password',
+            'organization' => 'OMA Labs',
+        ])->assertCreated()->assertJsonPath('user.email', 'omar@example.com');
+        $this->assertDatabaseHas('organizations', ['name' => 'OMA Labs']);
+    }
+    public function test_project_creation_returns_a_one_time_secret_and_stores_only_its_hash(): void {
+        $user = User::create(['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-secure-password']);
+        $organization = $user->organization()->create(['name' => 'Owner Org', 'slug' => 'owner-org']);
+        $this->actingAs($user);
+        $response = $this->postJson('/api/projects', ['name' => 'Web API', 'environment' => 'production']);
+        $response->assertCreated();
+        $secret = $response->json('secret');
+        $this->assertIsString($secret);
+        $project = Project::firstOrFail();
+        $this->assertDatabaseHas('project_api_keys', ['project_id' => $project->id, 'key_hash' => hash('sha256', $secret)]);
+        $this->assertDatabaseMissing('project_api_keys', ['key_hash' => $secret]);
+        $this->assertSame($organization->id, $project->organization_id);
+    }
+    public function test_users_cannot_delete_another_organizations_project(): void {
+        $owner = User::create(['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-secure-password']);
+        $ownerOrg = $owner->organization()->create(['name' => 'Owner Org', 'slug' => 'owner-org']);
+        $project = $ownerOrg->projects()->create(['name' => 'Private project', 'environment' => 'production']);
+        $other = User::create(['name' => 'Other', 'email' => 'other@example.com', 'password' => 'a-secure-password']);
+        $other->organization()->create(['name' => 'Other Org', 'slug' => 'other-org']);
+        $this->actingAs($other)->deleteJson('/api/projects/'.$project->id)->assertNotFound();
+        $this->assertDatabaseHas('projects', ['id' => $project->id]);
+    }
+    public function test_guests_cannot_access_workspace_endpoints(): void {
+        $this->getJson('/api/projects')->assertUnauthorized();
+    }
+}
