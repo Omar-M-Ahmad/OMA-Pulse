@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://oma-pulse.vercel.app"),
   title: {
     default: "نبض | رؤية أوضح لأحداث أنظمتك",
     template: "%s | نبض"
