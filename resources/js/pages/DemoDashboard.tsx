@@ -1,9 +1,10 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Head } from '@inertiajs/react';
 import {
   Activity, AlertTriangle, ArrowDownToLine, ArrowLeft, Bell, Check, CheckCircle2,
   ChevronDown, CircleHelp, Code2, Copy, Database, ExternalLink, LayoutDashboard,
-  Plus, Radio, Search, Server, Settings2, ShieldCheck, Trash2, Waves, X, Zap,
+  Plus, Search, Server, Settings2, ShieldCheck, Trash2, Waves, X, Zap,
 } from 'lucide-react';
 import MetricCard from '../components/MetricCard';
 import TrafficChart from '../components/TrafficChart';
@@ -245,7 +246,7 @@ function EmptyState({ title, description, action, onAction }: { title: string; d
   return <div className="rounded-2xl border border-dashed border-white/10 bg-[#15191F] px-5 py-14 text-center"><Database size={24} className="mx-auto text-slate-500"/><h2 className="mt-4 text-sm font-bold">{title}</h2><p className="mt-2 text-xs text-slate-500">{description}</p><button type="button" onClick={onAction} className="mt-5 rounded-xl bg-[#F5C542] px-4 py-2.5 text-xs font-bold text-[#171717]">{action}</button></div>;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block space-y-2"><span className="block text-xs font-semibold text-slate-300">{label}</span>{children}</label>;
 }
 
