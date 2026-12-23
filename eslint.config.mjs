@@ -10,7 +10,7 @@ export default [
     languageOptions: {
       parser: tsParser,
       parserOptions: { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true } },
-      globals: { console: 'readonly', document: 'readonly', window: 'readonly' },
+      globals: { console: 'readonly', document: 'readonly', window: 'readonly', crypto: 'readonly', URL: 'readonly', Blob: 'readonly', localStorage: 'readonly', HTMLFormElement: 'readonly', navigator: 'readonly' },
     },
     plugins: { '@typescript-eslint': tsPlugin },
     rules: {

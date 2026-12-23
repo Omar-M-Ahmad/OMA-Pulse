@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import MetricCard from '../components/MetricCard';
 import TrafficChart from '../components/TrafficChart';
-import { demoAlerts, demoEvents, demoMetrics, demoSources, trafficSeries } from '../data/demo-dashboard';
+import { demoAlerts, demoEvents, demoMetrics, trafficSeries } from '../data/demo-dashboard';
 
 type View = 'overview' | 'projects' | 'events' | 'rules';
 type Project = { id: string; name: string; environment: string; key: string; createdAt: string };
@@ -250,6 +250,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block space-y-2"><span className="block text-xs font-semibold text-slate-300">{label}</span>{children}</label>;
 }
 
-function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
+function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   return <div role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)onClose();}} className="fixed inset-0 z-40 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md rounded-2xl border border-white/10 bg-[#15191F] p-5 shadow-2xl"><div className="mb-5 flex items-center justify-between"><h2 className="text-base font-bold">{title}</h2><button type="button" onClick={onClose} aria-label="إغلاق" className="rounded-lg p-2 text-slate-400 hover:bg-white/5"><X size={16}/></button></div>{children}</section></div>;
 }
