@@ -6,8 +6,10 @@
     <meta name="theme-color" content="#0E1013">
     <meta name="description" content="نبض — منصة عربية لمراقبة الأحداث وتحليلها في الوقت الفعلي.">
     <title inertia>{{ config('app.name', 'نبض') }}</title>
-    @viteReactRefresh
-    @vite(['resources/js/app.tsx', 'resources/css/app.css'])
+    @unless(app()->environment('testing'))
+        @viteReactRefresh
+        @vite(['resources/js/app.tsx', 'resources/css/app.css'])
+    @endunless
     @inertiaHead
 </head>
 <body>

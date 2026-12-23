@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+vendor
+engine/target
+.env
+.env.*
+!.env.example
+engine/.env
+public/hot
+storage/logs/*

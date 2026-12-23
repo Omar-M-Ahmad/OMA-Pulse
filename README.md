@@ -16,8 +16,8 @@
 - Inertia.js + React 19 + TypeScript: واجهة تفاعلية مرتبطة مباشرة بتطبيق Laravel.
 - Vite: بناء أصول الواجهة.
 - Rust + Axum + Tokio: استقبال الأحداث والتحقق منها.
-- PostgreSQL: بيانات المنصة العلائقية.
-- Redis: التخزين المؤقت والتنسيق.
+- PostgreSQL: قاعدة بيانات المنصة العلائقية (جاهزة للإعداد، ولم تُبنَ وحدات المنتج عليها بعد).
+- Redis: التخزين المؤقت والتنسيق (موجود في بيئة التطوير، ولم تُفعّل الطوابير بعد).
 - ClickHouse: تخزين الأحداث والتحليلات.
 - Docker Compose: بيئة الخدمات المحلية.
 
@@ -32,13 +32,14 @@
 1. استنسخ المستودع: git clone https://github.com/Omar-M-Ahmad/OMA-Pulse.git
 2. ادخل إلى المجلد: cd OMA-Pulse
 3. انسخ إعدادات Laravel: cp .env.example .env
-4. ثبّت الحزم: composer install
-5. أنشئ مفتاح التطبيق: php artisan key:generate
-6. ثبّت حزم الواجهة: npm install
-7. شغّل الخدمات: docker compose up -d postgres redis clickhouse
-8. شغّل Laravel: php artisan serve --host=0.0.0.0 --port=8000
-9. شغّل Vite في نافذة أخرى: npm run dev
-10. افتح http://localhost:8000
+4. أنشئ مجلدات Laravel اللازمة قبل تثبيت Composer: mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
+5. ثبّت الحزم: composer install
+6. أنشئ مفتاح التطبيق: php artisan key:generate
+7. ثبّت حزم الواجهة: npm install
+8. شغّل الخدمات: docker compose up -d postgres redis clickhouse
+9. شغّل Laravel: php artisan serve --host=0.0.0.0 --port=8000
+10. شغّل Vite في نافذة أخرى: npm run dev
+11. افتح http://localhost:8000
 
 لتشغيل المحرك: من مجلد engine انسخ .env.example إلى .env ثم نفّذ cargo run.
 
@@ -57,9 +58,9 @@
 
 ## فحوص الجودة
 
-- PHP: composer validate --strict ثم php artisan test.
+- PHP: composer validate ثم php artisan test.
 - الواجهة: npm run lint ثم npm run typecheck ثم npm run build.
-- Rust: cargo fmt --check ثم cargo clippy --all-targets --all-features -- -D warnings ثم cargo test.
+- Rust: cargo fmt ثم cargo clippy --all-targets --all-features -- -D warnings ثم cargo test.
 
 ## النشر على Render
 

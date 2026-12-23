@@ -1,6 +1,7 @@
 {
   "name": "oma/pulse",
   "type": "project",
+  "license": "proprietary",
   "description": "منصة عربية لمراقبة الأحداث وتحليلها في الوقت الفعلي",
   "require": {
     "php": "^8.2",
