@@ -20,4 +20,4 @@ RUN mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions 
 COPY --from=assets /app/public/build ./public/build
 USER www-data
 EXPOSE 10000
-CMD ["sh", "-c", "php artisan serve --host=0.0.0.0 --port=$PORT"]
+CMD ["sh", "-c", "if [ -z \"${APP_KEY:-}\" ] && [ -n \"${APP_KEY_B64:-}\" ]; then export APP_KEY=\"base64:${APP_KEY_B64}\"; fi; exec php artisan serve --host=0.0.0.0 --port=\"${PORT:-10000}\""]
