@@ -19,12 +19,16 @@ struct AppState {
     api_key: Arc<String>,
 }
 
+fn empty_attributes() -> serde_json::Value {
+    serde_json::Value::Object(serde_json::Map::new())
+}
+
 #[derive(Debug, Deserialize)]
 struct EventInput {
     event_name: String,
     source: String,
     occurred_at: DateTime<Utc>,
-    #[serde(default)]
+    #[serde(default = "empty_attributes")]
     attributes: serde_json::Value,
 }
 
@@ -240,6 +244,19 @@ mod tests {
     #[test]
     fn accepts_a_valid_event() {
         assert!(validate_event(&valid_event()).is_ok());
+    }
+
+    #[test]
+    fn defaults_missing_attributes_to_an_empty_object() {
+        let event: EventInput = serde_json::from_value(serde_json::json!({
+            "event_name": "user.signed_in",
+            "source": "web-app",
+            "occurred_at": "2026-12-23T12:00:00Z"
+        }))
+        .unwrap();
+
+        assert_eq!(event.attributes, serde_json::json!({}));
+        assert!(validate_event(&event).is_ok());
     }
 
     #[test]
