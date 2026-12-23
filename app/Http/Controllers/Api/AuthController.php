@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 class AuthController extends Controller {
     public function register(Request $request): JsonResponse {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
@@ -17,7 +20,7 @@ class AuthController extends Controller {
             'organization' => ['required', 'string', 'max:120'],
         ]);
         $user = DB::transaction(function () use ($data): User {
-            $user = User::create(['name' => $data['name'], 'email' => Str::lower($data['email']), 'password' => $data['password']]);
+            $user = User::create(['name' => $data['name'], 'email' => $data['email'], 'password' => $data['password']]);
             Organization::create([
                 'owner_id' => $user->id, 'name' => $data['organization'],
                 'slug' => Str::slug($data['organization']).'-'.Str::lower(Str::random(6)),
@@ -29,8 +32,11 @@ class AuthController extends Controller {
         return response()->json(['user' => $user->only('id', 'name', 'email'), 'message' => 'تم إنشاء الحساب ومساحة العمل.'], 201);
     }
     public function login(Request $request): JsonResponse {
+        if (is_string($request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($request->input('email')))]);
+        }
         $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required', 'string']]);
-        if (! Auth::attempt(['email' => Str::lower($credentials['email']), 'password' => $credentials['password']], $request->boolean('remember'))) {
+        if (! Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password']], $request->boolean('remember'))) {
             return response()->json(['message' => 'بيانات الدخول غير صحيحة.'], 422);
         }
         $request->session()->regenerate();

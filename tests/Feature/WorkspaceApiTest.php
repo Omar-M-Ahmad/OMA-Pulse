@@ -8,7 +8,7 @@ class WorkspaceApiTest extends TestCase {
     use RefreshDatabase;
     public function test_registration_creates_a_user_and_an_organization(): void {
         $this->postJson('/api/register', [
-            'name' => 'Omar Ahmad', 'email' => 'omar@example.com',
+            'name' => 'Omar Ahmad', 'email' => 'OMAR@example.com',
             'password' => 'a-secure-password', 'password_confirmation' => 'a-secure-password',
             'organization' => 'OMA Labs',
         ])->assertCreated()->assertJsonPath('user.email', 'omar@example.com');
@@ -38,5 +38,10 @@ class WorkspaceApiTest extends TestCase {
     }
     public function test_guests_cannot_access_workspace_endpoints(): void {
         $this->getJson('/api/projects')->assertUnauthorized();
+    }
+    public function test_control_plane_is_disabled_without_durable_storage_configuration(): void {
+        config(['pulse.control_plane_enabled' => false]);
+        $this->postJson('/api/register', [])->assertServiceUnavailable()
+            ->assertJsonPath('error', 'control_plane_unavailable');
     }
 }

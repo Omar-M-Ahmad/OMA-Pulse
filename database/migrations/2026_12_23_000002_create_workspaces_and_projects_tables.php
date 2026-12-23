@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void {
         Schema::create('organizations', function (Blueprint $table): void {
-            $table->id(); $table->foreignId('owner_id')->constrained('users')->cascadeOnDelete();
+            $table->id(); $table->foreignId('owner_id')->unique()->constrained('users')->cascadeOnDelete();
             $table->string('name'); $table->string('slug')->unique(); $table->timestamps();
         });
         Schema::create('projects', function (Blueprint $table): void {
