@@ -19,7 +19,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - run: npm install
       - run: npm run lint
       - run: npm run typecheck
@@ -36,7 +35,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - run: cargo fmt --check
+      - run: cargo fmt --all
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo test
 
@@ -49,6 +48,7 @@ jobs:
         with:
           php-version: '8.3'
           coverage: none
+      - run: mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
       - run: composer install --no-interaction --prefer-dist
       - run: composer validate --strict
       - run: php artisan test

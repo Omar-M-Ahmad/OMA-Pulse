@@ -1,4 +1,10 @@
-use axum::{extract::{DefaultBodyLimit, State}, http::{header, HeaderMap, StatusCode}, response::{IntoResponse, Response}, routing::{get, post}, Json, Router};
+use axum::{
+    extract::{DefaultBodyLimit, State},
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Json, Router,
+};
 use chrono::{DateTime, Utc};
 use clickhouse::Client;
 use serde::{Deserialize, Serialize};
@@ -8,7 +14,10 @@ use tracing::{error, info};
 use uuid::Uuid;
 
 #[derive(Clone)]
-struct AppState { clickhouse: Client, api_key: Arc<String> }
+struct AppState {
+    clickhouse: Client,
+    api_key: Arc<String>,
+}
 
 #[derive(Debug, Deserialize)]
 struct EventInput {
@@ -30,27 +39,48 @@ struct StoredEvent {
 }
 
 #[derive(Serialize)]
-struct Accepted { accepted: bool, event_id: String, received_at: DateTime<Utc> }
+struct Accepted {
+    accepted: bool,
+    event_id: String,
+    received_at: DateTime<Utc>,
+}
 
 #[derive(Serialize)]
-struct ErrorBody { error: &'static str, message: &'static str }
+struct ErrorBody {
+    error: &'static str,
+    message: &'static str,
+}
 
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
-    tracing_subscriber::fmt().with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info".into())).init();
+    tracing_subscriber::fmt()
+        .with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info".into()))
+        .init();
 
     let host = env::var("ENGINE_HOST").unwrap_or_else(|_| "0.0.0.0".into());
-    let port = env::var("ENGINE_PORT").or_else(|_| env::var("PORT")).unwrap_or_else(|_| "8080".into());
-    let address: SocketAddr = format!("{host}:{port}").parse().expect("invalid engine bind address");
-    let api_key = env::var("INGESTION_API_KEY").expect("INGESTION_API_KEY must be configured");
+    let port = env::var("ENGINE_PORT")
+        .or_else(|_| env::var("PORT"))
+        .unwrap_or_else(|_| "8080".into());
+    let address: SocketAddr = format!("{host}:{port}")
+        .parse()
+        .expect("invalid engine bind address");
+    let api_key = env::var("INGESTION_API_KEY")
+        .expect("INGESTION_API_KEY must be configured");
     assert!(!api_key.trim().is_empty(), "INGESTION_API_KEY must not be empty");
 
     let database = env::var("CLICKHOUSE_DATABASE").unwrap_or_else(|_| "pulse".into());
-    let url = env::var("CLICKHOUSE_URL").unwrap_or_else(|_| "http://127.0.0.1:8123".into());
+    let url = env::var("CLICKHOUSE_URL")
+        .unwrap_or_else(|_| "http://127.0.0.1:8123".into());
     let client = Client::default().with_url(url).with_database(database);
-    let state = AppState { clickhouse: client, api_key: Arc::new(api_key) };
-    let max_bytes = env::var("MAX_EVENT_BYTES").ok().and_then(|v| v.parse().ok()).unwrap_or(65_536);
+    let state = AppState {
+        clickhouse: client,
+        api_key: Arc::new(api_key),
+    };
+    let max_bytes = env::var("MAX_EVENT_BYTES")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(65_536);
 
     let app = Router::new()
         .route("/healthz", get(health))
@@ -60,55 +90,118 @@ async fn main() {
         .with_state(state);
 
     info!(%address, "Pulse ingestion engine starting");
-    let listener = tokio::net::TcpListener::bind(address).await.expect("failed to bind");
-    axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await.expect("server failed");
+    let listener = tokio::net::TcpListener::bind(address)
+        .await
+        .expect("failed to bind");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .expect("server failed");
 }
 
 async fn health() -> impl IntoResponse {
-    (StatusCode::OK, Json(serde_json::json!({"status":"ok","service":"pulse-engine"})))
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({"status": "ok", "service": "pulse-engine"})),
+    )
 }
 
-async fn ingest_event(State(state): State<AppState>, headers: HeaderMap, Json(input): Json<EventInput>) -> Response {
+async fn ingest_event(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<EventInput>,
+) -> Response {
     if !authorized(&headers, &state.api_key) {
-        return api_error(StatusCode::UNAUTHORIZED, "unauthorized", "مفتاح الوصول غير صالح.");
+        return api_error(
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+            "مفتاح الوصول غير صالح.",
+        );
     }
-    if input.event_name.trim().is_empty() || input.event_name.len() > 160
-        || input.source.trim().is_empty() || input.source.len() > 120
-        || !input.attributes.is_object() {
-        return api_error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_event", "بيانات الحدث غير صالحة.");
+
+    if input.event_name.trim().is_empty()
+        || input.event_name.len() > 160
+        || input.source.trim().is_empty()
+        || input.source.len() > 120
+        || !input.attributes.is_object()
+    {
+        return api_error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_event",
+            "بيانات الحدث غير صالحة.",
+        );
     }
 
     let received_at = Utc::now();
     let event_id = Uuid::new_v4().to_string();
     let row = StoredEvent {
-        event_id: event_id.clone(), event_name: input.event_name, source: input.source,
-        occurred_at: input.occurred_at, received_at, attributes: input.attributes.to_string(),
+        event_id: event_id.clone(),
+        event_name: input.event_name,
+        source: input.source,
+        occurred_at: input.occurred_at,
+        received_at,
+        attributes: input.attributes.to_string(),
     };
 
     let result = async {
         let mut insert = state.clickhouse.insert("events")?;
         insert.write(&row).await?;
         insert.end().await
-    }.await;
+    }
+    .await;
 
     if let Err(error) = result {
         error!(%error, "event persistence failed");
-        return api_error(StatusCode::SERVICE_UNAVAILABLE, "storage_unavailable", "تعذر حفظ الحدث حالياً. أعد المحاولة لاحقاً.");
+        return api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "storage_unavailable",
+            "تعذر حفظ الحدث حالياً. أعد المحاولة لاحقاً.",
+        );
     }
-    (StatusCode::ACCEPTED, Json(Accepted { accepted: true, event_id, received_at })).into_response()
+
+    (
+        StatusCode::ACCEPTED,
+        Json(Accepted {
+            accepted: true,
+            event_id,
+            received_at,
+        }),
+    )
+        .into_response()
 }
 
 fn authorized(headers: &HeaderMap, expected: &str) -> bool {
-    let Some(value) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) else { return false; };
-    let Some(provided) = value.strip_prefix("Bearer ") else { return false; };
+    let Some(value) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+    else {
+        return false;
+    };
+    let Some(provided) = value.strip_prefix("Bearer ") else {
+        return false;
+    };
+
     let left = provided.as_bytes();
     let right = expected.as_bytes();
-    if left.len() != right.len() { return false; }
-    left.iter().zip(right.iter()).fold(0_u8, |diff, (a, b)| diff | (a ^ b)) == 0
+    if left.len() != right.len() {
+        return false;
+    }
+
+    left.iter()
+        .zip(right.iter())
+        .fold(0_u8, |difference, (a, b)| difference | (a ^ b))
+        == 0
 }
 
 fn api_error(status: StatusCode, code: &'static str, message: &'static str) -> Response {
-    (status, Json(ErrorBody { error: code, message })).into_response()
+    (
+        status,
+        Json(ErrorBody {
+            error: code,
+            message,
+        }),
+    )
+        .into_response()
 }
 
 async fn shutdown_signal() {

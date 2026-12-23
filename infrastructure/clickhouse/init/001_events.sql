@@ -2,7 +2,7 @@ CREATE DATABASE IF NOT EXISTS pulse;
 
 CREATE TABLE IF NOT EXISTS pulse.events
 (
-    event_id UUID,
+    event_id String,
     event_name LowCardinality(String),
     source LowCardinality(String),
     occurred_at DateTime64(3, 'UTC'),
