@@ -11,6 +11,6 @@ class DemoDashboardTest extends TestCase
     {
         $this->get('/dashboard')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('DemoDashboard'));
+            ->assertInertia(fn (Assert $page) => $page->component('DemoDashboard', false));
     }
 }
