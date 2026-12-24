@@ -9,7 +9,7 @@ class DemoDashboardTest extends TestCase
 {
     public function test_demo_dashboard_renders_the_expected_inertia_page(): void
     {
-        $this->get('/dashboard')
+        $this->get('/demo')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('DemoDashboard', false));
     }
