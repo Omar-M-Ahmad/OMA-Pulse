@@ -24,7 +24,7 @@ class WorkspacePagesDataTest extends TestCase
         $this->actingAs($user)->get('/app/alerts')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('App/Placeholder', false)->where('kind', 'alerts')->where('isDemo', false));
         $this->actingAs($user)->get('/app/settings')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('App/Placeholder')->where('kind', 'settings')->where('auth.user.email', 'owner@example.com'));
+            ->assertInertia(fn (Assert $page) => $page->component('App/Placeholder', false)->where('kind', 'settings')->where('auth.user.email', 'owner@example.com'));
     }
 
     public function test_demo_alert_rules_are_available_through_the_project_api(): void
