@@ -22,7 +22,7 @@ class WorkspacePagesDataTest extends TestCase
         $user->organization()->create(['name' => 'Owner Workspace', 'slug' => 'owner-workspace']);
 
         $this->actingAs($user)->get('/app/alerts')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('App/Placeholder')->where('kind', 'alerts')->where('isDemo', false));
+            ->assertInertia(fn (Assert $page) => $page->component('App/Placeholder', false)->where('kind', 'alerts')->where('isDemo', false));
         $this->actingAs($user)->get('/app/settings')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('App/Placeholder')->where('kind', 'settings')->where('auth.user.email', 'owner@example.com'));
     }
