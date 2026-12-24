@@ -20,12 +20,14 @@ class DemoAccountSeederTest extends TestCase
 
         $this->getJson('/api/demo/overview')->assertOk()
             ->assertJsonPath('available', true)
-            ->assertJsonPath('data.metrics.total', 240)
-            ->assertJsonPath('data.metrics.alerts', 3);
+            ->assertJsonPath('data.metrics.total', 600)
+            ->assertJsonPath('data.metrics.projects', 4)
+            ->assertJsonPath('data.metrics.alerts', 12);
 
         $this->getJson('/api/demo/events')->assertOk()
             ->assertJsonPath('available', true)
-            ->assertJsonPath('meta.total', 240);
+            ->assertJsonPath('meta.total', 600)
+            ->assertJsonPath('meta.projects_count', 4);
     }
 
     public function test_demo_account_is_read_only_but_can_log_out(): void
@@ -51,6 +53,7 @@ class DemoAccountSeederTest extends TestCase
             ->assertJsonPath('data.metrics.total', 240);
 
         $this->assertDatabaseHas('projects', ['id' => $customerProject->id, 'is_demo' => false]);
-        $this->assertSame(2, $organization->projects()->count());
+        $this->assertSame(5, $organization->projects()->count());
+        $this->assertSame(4, $organization->projects()->whereRaw('is_demo IS TRUE')->count());
     }
 }

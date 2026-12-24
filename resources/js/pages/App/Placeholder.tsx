@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from '@inertiajs/react';
 import { Activity, Bell, Check, Copy, Plus, RadioTower, Settings, ShieldCheck, Trash2, X } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
@@ -36,6 +37,7 @@ type Event = {
   message: string;
   occurred_at: string;
   is_simulated: boolean;
+  project_name?: string;
 };
 
 const environmentLabels: Record<string, string> = {
@@ -56,6 +58,9 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
   const [busy, setBusy] = useState(false);
   const [selectedProject, setSelectedProject] = useState<number | null>(null);
   const [form, setForm] = useState({ name: '', event_name: '', threshold: '5', window_minutes: '10' });
+  const [profile, setProfile] = useState({ name: auth.user.name, email: auth.user.email });
+  const [workspaceName, setWorkspaceName] = useState(organization?.name || '');
+  const [rotatedSecret, setRotatedSecret] = useState<{ projectName: string; secret: string } | null>(null);
 
   async function loadEvents() {
     const response = await api<{ available: boolean; data: Event[] }>('/api/demo/events');
@@ -144,6 +149,50 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
     }
   }
 
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/settings/profile', { method: 'PATCH', body: JSON.stringify(profile) });
+      setNotice('تم حفظ بيانات الحساب في قاعدة البيانات.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تحديث بيانات الحساب.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveWorkspace(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api('/api/settings/organization', { method: 'PATCH', body: JSON.stringify({ name: workspaceName }) });
+      setNotice('تم حفظ اسم مساحة العمل.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تحديث مساحة العمل.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rotateProjectKey(project: Project) {
+    if (!window.confirm('سيتم إلغاء مفتاح API الحالي فوراً. هل تريد إنشاء مفتاح بديل؟')) return;
+    setError('');
+    try {
+      const response = await api<{ secret: string }>('/api/projects/' + project.id + '/keys/rotate', {
+        method: 'POST',
+        body: '{}',
+      });
+      setRotatedSecret({ projectName: project.name, secret: response.secret });
+      setNotice('تم تدوير مفتاح API. حدّثه في التطبيق المتصل قبل إغلاق هذه النافذة.');
+      await loadProjects();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تدوير مفتاح API.');
+    }
+  }
+
   async function copy(value: string, label: string) {
     const success = await copyText(value);
     setNotice(success ? `تم نسخ ${label} إلى الحافظة.` : 'تعذر النسخ. تحقق من صلاحية الحافظة في المتصفح.');
@@ -157,7 +206,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
   const Icon = config.icon;
 
   return (
-    <AppLayout title={config.title} user={auth.user} organization={organization} isDemo={isDemo}>
+    <AppLayout title={config.title} user={kind === 'settings' ? { ...auth.user, ...profile } : auth.user} organization={kind === 'settings' && organization ? { ...organization, name: workspaceName } : organization} isDemo={isDemo}>
       <div className="page-heading">
         <div>
           <p className="eyebrow">مساحة العمل</p>
@@ -185,7 +234,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
                 {events.map((event) => (
                   <article className="event-row" key={event.id}>
                     <span className={`severity-dot ${event.severity}`} />
-                    <div className="event-main"><b>{event.event_name}</b><small>{event.message}</small></div>
+                    <div className="event-main"><b>{event.event_name}</b><small>{event.message}{event.project_name ? ' · ' + event.project_name : ''}</small></div>
                     <span className="event-source">{event.source}</span>
                     <time>{new Date(event.occurred_at).toLocaleString('ar')}</time>
                     <span className="simulated-label">محاكاة</span>
@@ -238,24 +287,28 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
         <>
           <div className="demo-ribbon"><span><ShieldCheck size={15} /> {isDemo ? 'بيانات حساب العرض' : 'بيانات الحساب الفعلية'}</span><small>{isDemo ? 'حساب عام للقراءة فقط.' : 'هذه المعلومات مأخوذة من جلسة المستخدم وقاعدة البيانات.'}</small></div>
           <section className="settings-section">
-            <div className="section-heading"><div><h2>الحساب</h2><p>معلومات المستخدم المسجّل دخوله.</p></div><button className="secondary-btn" onClick={() => void copy([`الاسم: ${auth.user.name}`, `البريد الإلكتروني: ${auth.user.email}`, `معرّف المستخدم: ${auth.user.id}`, `مساحة العمل: ${organization?.name || "غير محددة"}`].join("\n"), "بيانات الحساب")}><Copy size={14} /> نسخ بيانات الحساب</button></div>
-            <div className="settings-grid">
-              <article className="setting-card"><span>الاسم</span><b>{auth.user.name}</b><button onClick={() => void copy(auth.user.name, 'الاسم')}><Copy size={14} /> نسخ</button></article>
-              <article className="setting-card"><span>البريد الإلكتروني</span><b dir="ltr">{auth.user.email}</b><button onClick={() => void copy(auth.user.email, 'البريد الإلكتروني')}><Copy size={14} /> نسخ</button></article>
-              <article className="setting-card"><span>معرّف المستخدم</span><b className="mono-value">#{auth.user.id}</b><button onClick={() => void copy(String(auth.user.id), 'معرّف المستخدم')}><Copy size={14} /> نسخ</button></article>
-            </div>
+            <div className="section-heading"><div><h2>بيانات الحساب</h2><p>عدّل الاسم والبريد الإلكتروني واحفظ التغييرات في قاعدة البيانات.</p></div></div>
+            <form className="settings-edit-form" onSubmit={saveProfile}>
+              <div className="settings-edit-grid">
+                <label>الاسم الكامل<input required maxLength={120} value={profile.name} disabled={isDemo || busy} onChange={(event) => setProfile({ ...profile, name: event.target.value })} /></label>
+                <label>البريد الإلكتروني<input required type="email" maxLength={255} dir="ltr" value={profile.email} disabled={isDemo || busy} onChange={(event) => setProfile({ ...profile, email: event.target.value })} /></label>
+              </div>
+              <button className="primary-btn" type="submit" disabled={isDemo || busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ بيانات الحساب'}</button>
+            </form>
           </section>
           <section className="settings-section">
-            <div className="section-heading"><div><h2>مساحة العمل</h2><p>البيانات المرتبطة بحسابك.</p></div></div>
-            <div className="settings-grid">
-              <article className="setting-card"><span>اسم مساحة العمل</span><b>{organization?.name || 'غير محددة'}</b>{organization?.name && <button onClick={() => void copy(organization.name, 'اسم مساحة العمل')}><Copy size={14} /> نسخ</button>}</article>
-              <article className="setting-card"><span>عدد المشاريع</span><b className="mono-value">{projects.length}</b></article>
-              <article className="setting-card"><span>قواعد التنبيه</span><b className="mono-value">{rules.length}</b></article>
-            </div>
+            <div className="section-heading"><div><h2>مساحة العمل</h2><p>غيّر الاسم الظاهر في قائمة التنقل وباقي أجزاء لوحة التحكم.</p></div></div>
+            <form className="settings-edit-form" onSubmit={saveWorkspace}>
+              <label>اسم مساحة العمل<input required maxLength={120} value={workspaceName} disabled={isDemo || busy} onChange={(event) => setWorkspaceName(event.target.value)} /></label>
+              <button className="primary-btn" type="submit" disabled={isDemo || busy}>{busy ? 'جارٍ الحفظ…' : 'حفظ مساحة العمل'}</button>
+            </form>
           </section>
           <section className="settings-section">
-            <div className="section-heading"><div><h2>المشاريع ومفاتيح API</h2><p>المفاتيح الكاملة لا تُعرض بعد إنشائها؛ تظهر مرة واحدة فقط.</p></div></div>
-            {projects.length === 0 ? <div className="empty-panel"><Settings size={28} /><h2>لا توجد مشاريع</h2><p>أنشئ مشروعاً لبدء إعداد التكامل.</p></div> : (
+            <div className="section-heading">
+              <div><h2>المشاريع ومفاتيح API</h2><p>إضافة المشاريع تتم من صفحة المشاريع. يمكنك تدوير مفاتيح API من هنا.</p></div>
+              {!isDemo && <Link href="/app/projects" className="secondary-btn"><Plus size={14} /> إدارة المشاريع</Link>}
+            </div>
+            {projects.length === 0 ? <div className="empty-panel"><Settings size={28} /><h2>لا توجد مشاريع</h2><p>انتقل إلى صفحة المشاريع لإنشاء مشروعك الأول.</p></div> : (
               <div className="settings-project-list">
                 {projects.map((project) => (
                   <article className="settings-project" key={project.id}>
@@ -265,18 +318,33 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
                         <div className="settings-key" key={key.id}>
                           <code>{key.key_prefix}••••••</code>
                           <span>{key.name}</span>
-                          <button onClick={() => void copy(key.key_prefix, 'بادئة مفتاح API')}><Copy size={13} /> نسخ البادئة</button>
+                          <button type="button" onClick={() => void copy(key.key_prefix, 'بادئة مفتاح API')}><Copy size={13} /> نسخ البادئة</button>
                         </div>
                       ))}
                       {(!project.api_keys || project.api_keys.length === 0) && <small>لا يوجد مفتاح API نشط.</small>}
+                      {!isDemo && <button className="secondary-btn key-rotate-btn" type="button" onClick={() => void rotateProjectKey(project)}><ShieldCheck size={14} /> تدوير مفتاح API</button>}
                     </div>
                   </article>
                 ))}
               </div>
             )}
           </section>
+          {isDemo && <div className="notice-panel"><ShieldCheck size={18} /><p><b>حساب العرض للقراءة فقط:</b> يمكنك استعراض البيانات ونسخ المعلومات، لكن إنشاء المشاريع وتعديل الحساب أو مساحة العمل وتدوير المفاتيح يتطلب حساباً شخصياً.</p></div>}
           <div className="notice-panel"><ShieldCheck size={18} /><p><b>حماية المفاتيح:</b> يخزّن النظام بصمة SHA-256 للمفتاح ولا يعيد إظهار قيمته الكاملة. لا تشارك المفاتيح في المتصفح أو المستودع.</p></div>
         </>
+      )}
+
+
+      {rotatedSecret && (
+        <div className="modal-backdrop">
+          <section className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="rotated-secret-title">
+            <div className="dialog-heading"><h2 id="rotated-secret-title">مفتاح API جديد</h2><button onClick={() => setRotatedSecret(null)} aria-label="إغلاق"><X /></button></div>
+            <p className="dialog-copy">المشروع: {rotatedSecret.projectName}. تم إلغاء المفتاح السابق. انسخ المفتاح الجديد وحدّثه في خادمك الآن؛ لن يظهر مرة أخرى.</p>
+            <code className="secret-value">{rotatedSecret.secret}</code>
+            <button className="secondary-btn full" onClick={() => void copy(rotatedSecret.secret, 'مفتاح API الجديد')}><Copy size={16} /> نسخ المفتاح الجديد</button>
+            <button className="primary-btn full" onClick={() => setRotatedSecret(null)}>تم حفظ المفتاح</button>
+          </section>
+        </div>
       )}
 
       {showForm && kind === 'alerts' && !isDemo && (

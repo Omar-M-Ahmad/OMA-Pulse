@@ -27,6 +27,37 @@ class WorkspaceApiTest extends TestCase {
         $this->assertDatabaseMissing('project_api_keys', ['key_hash' => $secret]);
         $this->assertSame($organization->id, $project->organization_id);
     }
+
+    public function test_project_api_key_rotation_revokes_the_previous_key_and_returns_a_new_one_time_secret(): void {
+        $user = User::create(['name' => 'Key Owner', 'email' => 'keys@example.com', 'password' => 'a-secure-password']);
+        $organization = $user->organization()->create(['name' => 'Key Workspace', 'slug' => 'key-workspace']);
+        $project = $organization->projects()->create(['name' => 'Key Project', 'environment' => 'production']);
+        $this->actingAs($user);
+
+        $created = $this->postJson('/api/projects', ['name' => 'Another Project', 'environment' => 'staging'])->assertCreated();
+        $projectId = $created->json('data.id');
+        $oldSecret = $created->json('secret');
+
+        $rotated = $this->postJson('/api/projects/'.$projectId.'/keys/rotate')->assertCreated();
+        $newSecret = $rotated->json('secret');
+
+        $this->assertNotSame($oldSecret, $newSecret);
+        $this->assertDatabaseHas('project_api_keys', [
+            'project_id' => $projectId,
+            'key_hash' => hash('sha256', $oldSecret),
+        ]);
+        $this->assertDatabaseHas('project_api_keys', [
+            'project_id' => $projectId,
+            'key_hash' => hash('sha256', $newSecret),
+            'revoked_at' => null,
+        ]);
+        $this->assertDatabaseMissing('project_api_keys', [
+            'project_id' => $projectId,
+            'key_hash' => hash('sha256', $oldSecret),
+            'revoked_at' => null,
+        ]);
+    }
+
     public function test_users_cannot_delete_another_organizations_project(): void {
         $owner = User::create(['name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'a-secure-password']);
         $ownerOrg = $owner->organization()->create(['name' => 'Owner Org', 'slug' => 'owner-org']);

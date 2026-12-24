@@ -41,6 +41,34 @@ class WorkspacePagesDataTest extends TestCase
     }
 
 
+
+    public function test_customers_can_update_their_profile_and_workspace_settings(): void
+    {
+        $user = User::create([
+            'name' => 'Old Name',
+            'email' => 'old@example.com',
+            'password' => 'a-secure-password',
+        ]);
+        $organization = $user->organization()->create([
+            'name' => 'Old Workspace',
+            'slug' => 'old-workspace',
+        ]);
+
+        $this->actingAs($user)->patchJson('/api/settings/profile', [
+            'name' => 'New Name',
+            'email' => 'NEW@example.com',
+        ])->assertOk()
+            ->assertJsonPath('data.name', 'New Name')
+            ->assertJsonPath('data.email', 'new@example.com');
+
+        $this->patchJson('/api/settings/organization', [
+            'name' => 'New Workspace',
+        ])->assertOk()->assertJsonPath('data.name', 'New Workspace');
+
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => 'New Name', 'email' => 'new@example.com']);
+        $this->assertDatabaseHas('organizations', ['id' => $organization->id, 'name' => 'New Workspace']);
+    }
+
     public function test_customers_can_create_and_toggle_alert_rules(): void
     {
         $user = User::create([

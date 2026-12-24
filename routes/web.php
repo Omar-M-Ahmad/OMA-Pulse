@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AlertRuleController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\ProjectController;
+use App\Http\Controllers\Api\SettingsController;
 use App\Http\Middleware\EnsureControlPlaneEnabled;
 use App\Http\Middleware\EnsureDemoAccountReadOnly;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +44,8 @@ Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(functi
     Route::middleware(['auth', EnsureDemoAccountReadOnly::class])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+        Route::patch('/settings/profile', [SettingsController::class, 'updateProfile']);
+        Route::patch('/settings/organization', [SettingsController::class, 'updateOrganization']);
         Route::get('/projects', [ProjectController::class, 'index']);
         Route::post('/projects', [ProjectController::class, 'store']);
         Route::delete('/projects/{project}', [ProjectController::class, 'destroy']);

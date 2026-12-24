@@ -98,3 +98,15 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: #0E1013; }
 @media(max-width:900px){.rules-grid{grid-template-columns:1fr 1fr}.settings-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.rules-grid,.settings-grid{grid-template-columns:1fr}.settings-project{grid-template-columns:1fr}.form-two-columns{grid-template-columns:1fr 1fr}.rule-card{padding:15px}}
 @media(max-width:380px){.form-two-columns{grid-template-columns:1fr}}
+
+
+/* Editable account and workspace settings */
+.settings-edit-form{display:grid;gap:14px;padding:18px;border:1px solid #ffffff12;border-radius:13px;background:#151a20}
+.settings-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.settings-edit-form label{display:grid;gap:7px;color:#9aa4af;font-size:11px}
+.settings-edit-form input{width:100%;min-width:0;min-height:43px;padding:10px 12px;border:1px solid #ffffff18;border-radius:9px;outline:none;background:#0e1217;color:#edf0f3;font:12px 'Tajawal',sans-serif}
+.settings-edit-form input:focus{border-color:#f5c54288;box-shadow:0 0 0 3px #f5c54212}
+.settings-edit-form input:disabled{opacity:.55;cursor:not-allowed}
+.settings-edit-form .primary-btn{justify-self:start;min-height:39px;padding:0 15px}
+.key-rotate-btn{justify-self:start;margin-top:6px!important}
+@media(max-width:650px){.settings-edit-grid{grid-template-columns:1fr}.settings-edit-form{padding:14px}.settings-edit-form .primary-btn{width:100%}}

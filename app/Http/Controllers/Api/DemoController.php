@@ -16,10 +16,16 @@ class DemoController extends Controller
         $organization = $request->user()->organization;
         abort_unless($organization, 403);
         $project = $provisioner->provision($organization);
+        $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name']);
 
         return response()->json([
-            'data' => ['project_id' => $project->id, 'name' => $project->name, 'events_count' => DB::table('demo_events')->where('project_id', $project->id)->count()],
-            'message' => 'تم تجهيز بيئة العرض ببيانات محاكاة منفصلة عن بيانات الاستقبال الفعلية.',
+            'data' => [
+                'project_id' => $project->id,
+                'name' => $project->name,
+                'projects_count' => $projects->count(),
+                'events_count' => DB::table('demo_events')->whereIn('project_id', $projects->pluck('id'))->count(),
+            ],
+            'message' => 'تم تجهيز أربعة مشاريع عرض ببيانات محاكاة منفصلة عن بيانات الاستقبال الفعلية.',
         ], 201);
     }
 
@@ -27,10 +33,15 @@ class DemoController extends Controller
     {
         $organization = $request->user()->organization;
         abort_unless($organization, 403);
-        $project = $organization->projects()->whereRaw('is_demo IS TRUE')->first();
-        if (! $project) $project = $provisioner->provision($organization);
 
-        $base = DemoEvent::query()->where('project_id', $project->id);
+        $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name', 'environment']);
+        if ($projects->isEmpty()) {
+            $provisioner->provision($organization);
+            $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name', 'environment']);
+        }
+
+        $projectIds = $projects->pluck('id');
+        $base = DemoEvent::query()->whereIn('project_id', $projectIds);
         $counts = (clone $base)->selectRaw('COUNT(*) as total')
             ->selectRaw("SUM(CASE WHEN severity = 'error' THEN 1 ELSE 0 END) as errors")
             ->selectRaw("SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END) as critical")
@@ -44,15 +55,19 @@ class DemoController extends Controller
         return response()->json([
             'available' => true,
             'data' => [
-                'project' => $project->only('id', 'name', 'environment'),
+                'project' => $projects->first(),
+                'projects' => $projects,
                 'metrics' => [
-                    'total' => (int) $counts->total, 'errors' => (int) $counts->errors,
-                    'critical' => (int) $counts->critical, 'warnings' => (int) $counts->warnings,
+                    'projects' => $projects->count(),
+                    'total' => (int) $counts->total,
+                    'errors' => (int) $counts->errors,
+                    'critical' => (int) $counts->critical,
+                    'warnings' => (int) $counts->warnings,
                     'sources' => (clone $base)->distinct('source')->count('source'),
-                    'alerts' => $project->alertRules()->whereRaw('enabled IS TRUE')->count(),
+                    'alerts' => DB::table('alert_rules')->whereIn('project_id', $projectIds)->whereRaw('enabled IS TRUE')->count(),
                 ],
                 'timeline' => $timeline,
-                'recent_events' => (clone $base)->latest('occurred_at')->limit(8)->get(['id', 'event_name', 'severity', 'source', 'message', 'occurred_at', 'is_simulated']),
+                'recent_events' => (clone $base)->latest('occurred_at')->limit(8)->get(['id', 'event_name', 'severity', 'source', 'message', 'occurred_at', 'is_simulated', 'project_id']),
             ],
         ]);
     }
@@ -61,11 +76,28 @@ class DemoController extends Controller
     {
         $organization = $request->user()->organization;
         abort_unless($organization, 403);
-        $project = $organization->projects()->whereRaw('is_demo IS TRUE')->first();
-        if (! $project) return response()->json(['available' => false, 'data' => []]);
-        $events = DemoEvent::query()->where('project_id', $project->id)->latest('occurred_at')->paginate(30);
-        return response()->json(['available' => true, 'data' => $events->items(), 'meta' => [
-            'current_page' => $events->currentPage(), 'last_page' => $events->lastPage(), 'total' => $events->total(),
-        ]]);
+
+        $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name']);
+        if ($projects->isEmpty()) {
+            return response()->json(['available' => false, 'data' => []]);
+        }
+
+        $events = DB::table('demo_events')
+            ->join('projects', 'projects.id', '=', 'demo_events.project_id')
+            ->whereIn('demo_events.project_id', $projects->pluck('id'))
+            ->select('demo_events.*', 'projects.name as project_name')
+            ->orderByDesc('demo_events.occurred_at')
+            ->paginate(30);
+
+        return response()->json([
+            'available' => true,
+            'data' => $events->items(),
+            'meta' => [
+                'current_page' => $events->currentPage(),
+                'last_page' => $events->lastPage(),
+                'total' => $events->total(),
+                'projects_count' => $projects->count(),
+            ],
+        ]);
     }
 }

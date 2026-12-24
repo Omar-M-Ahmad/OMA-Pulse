@@ -35,7 +35,7 @@ class DemoWorkspaceTest extends TestCase
 
         $this->actingAs($user)->getJson('/api/demo/overview')->assertOk()
             ->assertJsonPath('available', true)
-            ->assertJsonPath('data.metrics.total', 240);
+            ->assertJsonPath('data.metrics.total', 600);
 
         $projectCount = $user->organization->projects()->count();
         $this->postJson('/api/demo/activate')->assertCreated();
