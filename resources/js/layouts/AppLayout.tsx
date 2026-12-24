@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
-import { Activity, Bell, Boxes, ChevronDown, CircleHelp, Command, LayoutDashboard, LogOut, Menu, RadioTower, Settings, X } from 'lucide-react';
+import { Bell, Boxes, ChevronDown, CircleHelp, Command, LayoutDashboard, LogOut, Menu, RadioTower, Settings } from 'lucide-react';
 import { api } from '../lib/api';
-type Props = { title: string; user: { name: string; email: string }; organization?: { name: string } | null; children: React.ReactNode };
+type Props = { title: string; user: { name: string; email: string }; organization?: { name: string } | null; children: ReactNode };
 const nav = [
   { href: '/app', label: 'نظرة عامة', icon: LayoutDashboard, exact: true },
   { href: '/app/projects', label: 'المشاريع', icon: Boxes },

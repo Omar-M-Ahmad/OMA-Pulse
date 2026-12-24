@@ -1,5 +1,4 @@
 import { useEffect,useState,type FormEvent } from 'react';
-import { Link } from '@inertiajs/react';
 import { Boxes, Copy, Plus, X, KeyRound } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
