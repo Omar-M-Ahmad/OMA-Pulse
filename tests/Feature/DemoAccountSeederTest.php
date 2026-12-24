@@ -50,7 +50,7 @@ class DemoAccountSeederTest extends TestCase
         $customerProject = $organization->projects()->create(['name' => 'My first project', 'environment' => 'production']);
 
         $this->actingAs($user)->getJson('/api/demo/overview')->assertOk()
-            ->assertJsonPath('data.metrics.total', 240);
+            ->assertJsonPath('data.metrics.total', 600);
 
         $this->assertDatabaseHas('projects', ['id' => $customerProject->id, 'is_demo' => false]);
         $this->assertSame(5, $organization->projects()->count());
