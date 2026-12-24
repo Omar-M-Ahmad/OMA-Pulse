@@ -22,7 +22,7 @@ class DemoWorkspaceProvisioner
             $project = $organization->projects()->create([
                 'name' => 'متجر إلكتروني تجريبي',
                 'environment' => 'staging',
-                'is_demo' => true,
+                'is_demo' => DB::raw('true'),
             ]);
 
             $rules = [
@@ -31,7 +31,8 @@ class DemoWorkspaceProvisioner
                 ['name' => 'زمن استجابة مرتفع', 'event_name' => 'http.request.slow', 'threshold' => 8, 'window_minutes' => 5],
             ];
             foreach ($rules as $rule) {
-                $project->alertRules()->create($rule + ['enabled' => true]);
+                // Let PostgreSQL apply the boolean column default instead of binding 1.
+                $project->alertRules()->create($rule);
             }
 
             $templates = [
@@ -65,7 +66,6 @@ class DemoWorkspaceProvisioner
                         'simulation' => true,
                     ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                     'occurred_at' => $occurredAt,
-                    'is_simulated' => true,
                     'created_at' => $occurredAt,
                     'updated_at' => $occurredAt,
                 ];
@@ -75,7 +75,7 @@ class DemoWorkspaceProvisioner
                 DB::table('demo_events')->insert($chunk);
             }
 
-            return $project;
+            return $project->refresh();
         });
     }
 }

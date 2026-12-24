@@ -49,7 +49,7 @@ class DemoController extends Controller
                     'total' => (int) $counts->total, 'errors' => (int) $counts->errors,
                     'critical' => (int) $counts->critical, 'warnings' => (int) $counts->warnings,
                     'sources' => (clone $base)->distinct('source')->count('source'),
-                    'alerts' => $project->alertRules()->where('enabled', true)->count(),
+                    'alerts' => $project->alertRules()->whereRaw('enabled IS TRUE')->count(),
                 ],
                 'timeline' => $timeline,
                 'recent_events' => (clone $base)->latest('occurred_at')->limit(8)->get(['id', 'event_name', 'severity', 'source', 'message', 'occurred_at', 'is_simulated']),
