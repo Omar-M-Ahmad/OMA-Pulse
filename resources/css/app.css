@@ -110,3 +110,5 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: #0E1013; }
 .settings-edit-form .primary-btn{justify-self:start;min-height:39px;padding:0 15px}
 .key-rotate-btn{justify-self:start;margin-top:6px!important}
 @media(max-width:650px){.settings-edit-grid{grid-template-columns:1fr}.settings-edit-form{padding:14px}.settings-edit-form .primary-btn{width:100%}}
+
+.demo-project-tag{border-color:#f5c54244!important;background:#f5c54212!important;color:#f5c542!important}

@@ -10,6 +10,7 @@ type Project = {
   id: number;
   name: string;
   environment: string;
+  is_demo: boolean;
   created_at: string;
   api_keys?: { id: number; name: string; key_prefix: string; last_used_at: string | null; created_at: string }[];
 };
@@ -312,7 +313,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
               <div className="settings-project-list">
                 {projects.map((project) => (
                   <article className="settings-project" key={project.id}>
-                    <div><b>{project.name}</b><small>{environmentLabels[project.environment] || project.environment} · #{project.id}</small></div>
+                    <div><b>{project.name}</b><small>{project.is_demo ? 'بيانات محاكاة' : 'مشروع فعلي'} · {environmentLabels[project.environment] || project.environment} · #{project.id}</small></div>
                     <div className="settings-key-list">
                       {(project.api_keys || []).map((key) => (
                         <div className="settings-key" key={key.id}>

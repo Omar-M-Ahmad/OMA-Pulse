@@ -8,6 +8,7 @@ type Project = {
   id: number;
   name: string;
   environment: string;
+  is_demo: boolean;
   created_at: string;
   alert_rules_count?: number;
   api_keys?: { id: number; name: string; key_prefix: string }[];
@@ -74,7 +75,7 @@ export default function Projects({ auth, organization, isDemo }: Props) {
         <div className="project-grid">
           {items.map((project) => (
             <article className="project-card" key={project.id}>
-              <div className="project-card-top"><span className="project-icon"><Boxes /></span><span className="environment-tag">{project.environment === 'production' ? 'إنتاج' : project.environment === 'staging' ? 'اختبار' : 'تطوير'}</span></div>
+              <div className="project-card-top"><span className="project-icon"><Boxes /></span><span className={`environment-tag ${project.is_demo ? 'demo-project-tag' : ''}`}>{project.is_demo ? 'تجريبي · ' : ''}{project.environment === 'production' ? 'إنتاج' : project.environment === 'staging' ? 'اختبار' : 'تطوير'}</span></div>
               <h2>{project.name}</h2><p>أُنشئ في {new Date(project.created_at).toLocaleDateString('ar')}</p>
               <div className="key-preview"><KeyRound size={15} /><code>{project.api_keys?.[0]?.key_prefix || 'لا يوجد مفتاح نشط'}••••••</code></div>
               <p className="project-footnote">{project.alert_rules_count ?? 0} قواعد تنبيه</p>
