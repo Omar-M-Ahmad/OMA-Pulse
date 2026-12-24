@@ -238,7 +238,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
         <>
           <div className="demo-ribbon"><span><ShieldCheck size={15} /> {isDemo ? 'بيانات حساب العرض' : 'بيانات الحساب الفعلية'}</span><small>{isDemo ? 'حساب عام للقراءة فقط.' : 'هذه المعلومات مأخوذة من جلسة المستخدم وقاعدة البيانات.'}</small></div>
           <section className="settings-section">
-            <div className="section-heading"><div><h2>الحساب</h2><p>معلومات المستخدم المسجّل دخوله.</p></div></div>
+            <div className="section-heading"><div><h2>الحساب</h2><p>معلومات المستخدم المسجّل دخوله.</p></div><button className="secondary-btn" onClick={() => void copy([`الاسم: ${auth.user.name}`, `البريد الإلكتروني: ${auth.user.email}`, `معرّف المستخدم: ${auth.user.id}`, `مساحة العمل: ${organization?.name || "غير محددة"}`].join("\n"), "بيانات الحساب")}><Copy size={14} /> نسخ بيانات الحساب</button></div>
             <div className="settings-grid">
               <article className="setting-card"><span>الاسم</span><b>{auth.user.name}</b><button onClick={() => void copy(auth.user.name, 'الاسم')}><Copy size={14} /> نسخ</button></article>
               <article className="setting-card"><span>البريد الإلكتروني</span><b dir="ltr">{auth.user.email}</b><button onClick={() => void copy(auth.user.email, 'البريد الإلكتروني')}><Copy size={14} /> نسخ</button></article>
