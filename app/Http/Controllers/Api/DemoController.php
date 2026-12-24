@@ -35,7 +35,7 @@ class DemoController extends Controller
         abort_unless($organization, 403);
 
         $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name', 'environment']);
-        if ($projects->isEmpty()) {
+        if ($projects->count() < DemoWorkspaceProvisioner::PROJECT_COUNT) {
             $provisioner->provision($organization);
             $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name', 'environment']);
         }
@@ -72,12 +72,16 @@ class DemoController extends Controller
         ]);
     }
 
-    public function events(Request $request): JsonResponse
+    public function events(Request $request, DemoWorkspaceProvisioner $provisioner): JsonResponse
     {
         $organization = $request->user()->organization;
         abort_unless($organization, 403);
 
         $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name']);
+        if ($projects->count() < DemoWorkspaceProvisioner::PROJECT_COUNT) {
+            $provisioner->provision($organization);
+            $projects = $organization->projects()->whereRaw('is_demo IS TRUE')->get(['id', 'name']);
+        }
         if ($projects->isEmpty()) {
             return response()->json(['available' => false, 'data' => []]);
         }

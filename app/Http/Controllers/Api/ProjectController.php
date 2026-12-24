@@ -3,14 +3,18 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\ProjectApiKey;
+use App\Services\DemoWorkspaceProvisioner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 class ProjectController extends Controller {
-    public function index(Request $request): JsonResponse {
+    public function index(Request $request, DemoWorkspaceProvisioner $provisioner): JsonResponse {
         $organization = $request->user()->organization;
         abort_unless($organization, 403);
+        if ($organization->projects()->whereRaw('is_demo IS TRUE')->count() < DemoWorkspaceProvisioner::PROJECT_COUNT) {
+            $provisioner->provision($organization);
+        }
         return response()->json(['data' => $organization->projects()
             ->withCount('alertRules')
             ->with(['apiKeys' => fn ($query) => $query->whereNull('revoked_at')->select('id', 'project_id', 'name', 'key_prefix', 'last_used_at', 'created_at')])

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class DemoWorkspaceProvisioner
 {
+    public const PROJECT_COUNT = 4;
     /**
      * Keep the demo workspace deterministic and safe to run on every deploy.
      * Existing customer projects and existing demo telemetry are never rewritten.
