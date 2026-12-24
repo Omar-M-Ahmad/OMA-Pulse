@@ -10,6 +10,9 @@ return [
             'username' => env('DB_USERNAME', 'pulse'), 'password' => env('DB_PASSWORD', ''),
             'charset' => 'utf8', 'prefix' => '', 'prefix_indexes' => true, 'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Neon pooled connections run through PgBouncer transaction pooling.
+            // Emulated prepares avoid connection-scoped server prepared statements.
+            'options' => [\PDO::ATTR_EMULATE_PREPARES => true],
         ],
     ],
     'migrations' => ['table' => 'migrations', 'update_date_on_publish' => true],
