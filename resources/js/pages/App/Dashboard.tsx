@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { Activity, ArrowLeft, Bell, Boxes, CirclePlus, Code2, RadioTower, ShieldCheck, TriangleAlert, Zap, RefreshCw } from 'lucide-react';
+import { Activity, ArrowLeft, Bell, Boxes, CirclePlus, Code2, RadioTower, ShieldCheck, TriangleAlert, Zap } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
 type Props={auth:{user:{name:string;email:string}};organization:{name:string}|null};
