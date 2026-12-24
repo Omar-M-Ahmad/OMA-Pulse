@@ -3,15 +3,15 @@ import { Link } from '@inertiajs/react';
 import { Activity, ArrowLeft, Bell, Boxes, CirclePlus, Code2, RadioTower, ShieldCheck, TriangleAlert, Zap } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
-type Props={auth:{user:{name:string;email:string}};organization:{name:string}|null};
+type Props={auth:{user:{name:string;email:string}};organization:{name:string}|null;isDemo:boolean};
 type Overview={available:boolean;data:null|{project:{name:string};metrics:{total:number;errors:number;critical:number;warnings:number;sources:number;alerts:number};timeline:{hour:string;total:number}[];recent_events:{id:number;event_name:string;severity:string;source:string;message:string;occurred_at:string;is_simulated:boolean}[]}};
-export default function Dashboard({auth,organization}:Props){
+export default function Dashboard({auth,organization,isDemo}:Props){
  const [overview,setOverview]=useState<Overview|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
  async function load(){try{setOverview(await api<Overview>('/api/demo/overview'));}catch(e){setError(e instanceof Error?e.message:'تعذر تحميل بيانات العرض.');}}
  useEffect(()=>{void load();},[]);
  async function activate(){setBusy(true);setError('');try{await api('/api/demo/activate',{method:'POST',body:'{}'});await load();}catch(e){setError(e instanceof Error?e.message:'تعذر تجهيز بيئة العرض.');}finally{setBusy(false);}}
  const data=overview?.data;const metrics=data?.metrics;
- return <AppLayout title="نظرة عامة" user={auth.user} organization={organization}>
+ return <AppLayout title="نظرة عامة" user={auth.user} organization={organization} isDemo={isDemo}>
  <div className="page-heading"><div><p className="eyebrow">مساحة العمل</p><h1>مرحباً، {auth.user.name.split(' ')[0]}</h1><p>نظرة تشغيلية على مشاريعك وأحداثها.</p></div><Link href="/app/projects" className="primary-btn"><CirclePlus size={17}/> إدارة المشاريع</Link></div>
  {error&&<p className="form-error">{error}</p>}
  {!data?<section className="welcome-panel"><div><span className="panel-kicker"><Activity size={15}/> بيئة عرض جاهزة</span><h2>استكشف نبض ببيانات تشغيلية تحاكي الواقع.</h2><p>سننشئ مشروع متجر إلكتروني تجريبي مع 240 حدثاً متنوعاً وقواعد تنبيه. كل البيانات موسومة كمحاكاة ولا تختلط بأحداثك الحقيقية.</p><button className="primary-btn" onClick={activate} disabled={busy}><Zap size={16}/>{busy?'جارٍ تجهيز البيانات…':'تجهيز بيئة العرض'}</button></div><div className="welcome-art"><div className="pulse-ring"><Activity size={42}/></div></div></section>:<>

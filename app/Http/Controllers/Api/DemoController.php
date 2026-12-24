@@ -27,7 +27,7 @@ class DemoController extends Controller
     {
         $organization = $request->user()->organization;
         abort_unless($organization, 403);
-        $project = $organization->projects()->where('is_demo', true)->first();
+        $project = $organization->projects()->whereRaw('is_demo IS TRUE')->first();
         if (! $project) $project = $provisioner->provision($organization);
 
         $base = DemoEvent::query()->where('project_id', $project->id);
@@ -61,7 +61,7 @@ class DemoController extends Controller
     {
         $organization = $request->user()->organization;
         abort_unless($organization, 403);
-        $project = $organization->projects()->where('is_demo', true)->first();
+        $project = $organization->projects()->whereRaw('is_demo IS TRUE')->first();
         if (! $project) return response()->json(['available' => false, 'data' => []]);
         $events = DemoEvent::query()->where('project_id', $project->id)->latest('occurred_at')->paginate(30);
         return response()->json(['available' => true, 'data' => $events->items(), 'meta' => [

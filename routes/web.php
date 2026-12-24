@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Middleware\EnsureControlPlaneEnabled;
+use App\Http\Middleware\EnsureDemoAccountReadOnly;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -15,12 +16,18 @@ Route::get('/demo', DemoDashboardController::class)->name('dashboard.demo');
 Route::get('/dashboard', fn () => auth()->check() ? redirect('/app') : redirect('/login'))->name('dashboard');
 
 Route::middleware('guest')->group(function (): void {
-    Route::get('/login', fn () => Inertia::render('Auth/Login'))->name('login');
+    Route::get('/login', fn () => Inertia::render('Auth/Login', [
+        'demoAccount' => config('pulse.demo_account'),
+    ]))->name('login');
     Route::get('/register', fn () => Inertia::render('Auth/Register'))->name('register');
 });
 
 Route::middleware('auth')->prefix('app')->group(function (): void {
-    $shared = fn () => ['auth' => ['user' => auth()->user()->only('id', 'name', 'email')], 'organization' => auth()->user()->organization?->only('name')];
+    $shared = fn () => [
+        'auth' => ['user' => auth()->user()->only('id', 'name', 'email')],
+        'organization' => auth()->user()->organization?->only('name'),
+        'isDemo' => auth()->user()->email === config('pulse.demo_account.email'),
+    ];
     Route::get('/', fn () => Inertia::render('App/Dashboard', $shared()))->name('app.dashboard');
     Route::get('/projects', fn () => Inertia::render('App/Projects', $shared()))->name('app.projects');
     Route::get('/events', fn () => Inertia::render('App/Placeholder', [...$shared(), 'kind' => 'events']))->name('app.events');
@@ -33,7 +40,7 @@ Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(functi
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
     });
-    Route::middleware('auth')->group(function (): void {
+    Route::middleware(['auth', EnsureDemoAccountReadOnly::class])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::get('/projects', [ProjectController::class, 'index']);

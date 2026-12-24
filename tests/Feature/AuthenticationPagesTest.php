@@ -9,7 +9,7 @@ class AuthenticationPagesTest extends TestCase
 {
     public function test_guests_can_open_login_and_registration_pages(): void
     {
-        $this->get('/login')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Auth/Login', false));
+        $this->get('/login')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Auth/Login', false)->where('demoAccount.email', 'demo@omapulse.app')->where('demoAccount.password', 'PulseDemo2026!'));
         $this->get('/register')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Auth/Register', false));
     }
 

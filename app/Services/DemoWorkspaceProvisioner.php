@@ -12,7 +12,9 @@ class DemoWorkspaceProvisioner
     public function provision(Organization $organization): Project
     {
         return DB::transaction(function () use ($organization): Project {
-            $existing = $organization->projects()->where('is_demo', true)->first();
+            // PostgreSQL requires a boolean literal; binding PHP true through the
+            // generic where() builder can become integer 1 and fail on Neon.
+            $existing = $organization->projects()->whereRaw('is_demo IS TRUE')->first();
             if ($existing) {
                 return $existing;
             }
