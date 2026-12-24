@@ -1,7 +1,7 @@
 export type ApiError = { message?: string; errors?: Record<string, string[]> };
 type ApiInit = { method?: string; body?: string; headers?: Record<string, string> };
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
-  const token = window.document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+  const token = window.document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
   const response = await window.fetch(path, {
     ...init, credentials: 'same-origin',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest', ...init.headers },
