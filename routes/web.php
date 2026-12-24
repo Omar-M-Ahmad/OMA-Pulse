@@ -1,4 +1,5 @@
 <?php
+
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemoDashboardController;
 use App\Http\Controllers\Api\AlertRuleController;
@@ -6,8 +7,25 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Middleware\EnsureControlPlaneEnabled;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
 Route::get('/', DashboardController::class)->name('home');
-Route::get('/dashboard', DemoDashboardController::class)->name('dashboard.demo');
+Route::get('/demo', DemoDashboardController::class)->name('dashboard.demo');
+Route::get('/dashboard', fn () => auth()->check() ? redirect('/app') : redirect('/login'))->name('dashboard');
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', fn () => Inertia::render('Auth/Login'))->name('login');
+    Route::get('/register', fn () => Inertia::render('Auth/Register'))->name('register');
+});
+
+Route::middleware('auth')->prefix('app')->group(function (): void {
+    $shared = fn () => ['auth' => ['user' => auth()->user()->only('id', 'name', 'email')], 'organization' => auth()->user()->organization?->only('name')];
+    Route::get('/', fn () => Inertia::render('App/Dashboard', $shared()))->name('app.dashboard');
+    Route::get('/projects', fn () => Inertia::render('App/Projects', $shared()))->name('app.projects');
+    Route::get('/events', fn () => Inertia::render('App/Placeholder', [...$shared(), 'kind' => 'events']))->name('app.events');
+    Route::get('/alerts', fn () => Inertia::render('App/Placeholder', [...$shared(), 'kind' => 'alerts']))->name('app.alerts');
+    Route::get('/settings', fn () => Inertia::render('App/Placeholder', [...$shared(), 'kind' => 'settings']))->name('app.settings');
+});
 
 Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(function (): void {
     Route::middleware('guest')->group(function (): void {
