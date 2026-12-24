@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DemoDashboardController;
 use App\Http\Controllers\Api\AlertRuleController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DemoController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Middleware\EnsureControlPlaneEnabled;
 use Illuminate\Support\Facades\Route;
@@ -43,5 +44,8 @@ Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(functi
         Route::post('/projects/{project}/alert-rules', [AlertRuleController::class, 'store']);
         Route::patch('/projects/{project}/alert-rules/{rule}', [AlertRuleController::class, 'update']);
         Route::delete('/projects/{project}/alert-rules/{rule}', [AlertRuleController::class, 'destroy']);
+        Route::post('/demo/activate', [DemoController::class, 'activate']);
+        Route::get('/demo/overview', [DemoController::class, 'overview']);
+        Route::get('/demo/events', [DemoController::class, 'events']);
     });
 });
