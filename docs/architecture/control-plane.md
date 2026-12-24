@@ -2,7 +2,7 @@
 
 ## النطاق الحالي
 
-تضيف هذه المرحلة أساساً خادمياً للحسابات ومساحات العمل والمشاريع ومفاتيح API وقواعد التنبيه. تستخدم Laravel وPostgreSQL، وتعمل محلياً عبر خدمة PostgreSQL الموجودة في Docker Compose.
+تضيف هذه المرحلة أساساً خادميّاً للحسابات ومساحات العمل والمشاريع ومفاتيح API وقواعد التنبيه. تستخدم Laravel وPostgreSQL، مع PostgreSQL مستضاف على Neon Free في Frankfurt.
 
 ## حدود الثقة والعزل
 
@@ -11,11 +11,12 @@
 - لا تعتمد صلاحيات الوصول على معرّف يرسله المتصفح وحده.
 - لا يُخزّن مفتاح API الصريح؛ يُخزّن SHA-256 فقط، ويُعاد المفتاح الصريح مرة واحدة عند الإنشاء أو التدوير.
 - تدوير المفتاح يلغي المفاتيح الفعالة السابقة للمشروع داخل معاملة قاعدة بيانات.
-- جلسات المصادقة تستخدم Laravel session cookies وCSRF عبر مجموعة مسارات الويب.
+- جلسات المصادقة تحفظ في جدول PostgreSQL، لا في ذاكرة أو نظام ملفات خدمة Render.
+- يستخدم التطبيق pooled connection string مع SSL. سر الاتصال محفوظ في إعدادات Render فقط، وليس في المستودع.
 
 ## تفعيل طبقة التحكم
 
-يجب أن تكون قاعدة PostgreSQL دائمة ومتاحة قبل تفعيل واجهات الحسابات. محلياً، انسخ .env.example واضبط بيانات الاتصال ثم اترك PULSE_CONTROL_PLANE_ENABLED=true. على بيئة لا تحتوي قاعدة بيانات دائمة، اترك المتغير غير مضبوط أو false؛ ستعيد المسارات 503 برسالة واضحة بدلاً من فشل قاعدة البيانات.
+يجب أن تكون قاعدة PostgreSQL متاحة قبل تفعيل واجهات الحسابات. على Render يضبط \`DB_URL\` و\`DB_CONNECTION=pgsql\` و\`SESSION_DRIVER=database\` و\`PULSE_CONTROL_PLANE_ENABLED=true\`. ينفّذ Docker ترحيلات Laravel قبل بدء خادم HTTP. إذا فشل الاتصال أو الترحيل فلن تصبح الخدمة جاهزة.
 
 ## المسارات
 
@@ -33,11 +34,11 @@
 
 ## تشغيل محلي
 
-1. شغّل docker compose up -d postgres.
-2. اضبط اتصال PostgreSQL في .env.
-3. تأكد من PULSE_CONTROL_PLANE_ENABLED=true.
-4. نفّذ php artisan migrate.
-5. شغّل التطبيق بـ php artisan serve.
+1. شغّل \`docker compose up -d postgres\`.
+2. اضبط اتصال PostgreSQL في \`.env\`.
+3. تأكد من \`PULSE_CONTROL_PLANE_ENABLED=true\`.
+4. نفّذ \`php artisan migrate\`.
+5. شغّل التطبيق بـ \`php artisan serve\`.
 
 ## ما لم يكتمل بعد
 
