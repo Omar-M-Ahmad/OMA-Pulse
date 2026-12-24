@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://oma-pulse-preview-mcem.onrender.com/sitemap.xml

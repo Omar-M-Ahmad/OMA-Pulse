@@ -1,14 +1,302 @@
-import { useEffect,useState } from 'react';
-import { Bell, RadioTower, Settings, Activity } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Activity, Bell, Check, Copy, Plus, RadioTower, Settings, ShieldCheck, Trash2, X } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
-type Props={auth:{user:{name:string;email:string}};organization:{name:string}|null;isDemo:boolean;kind:'events'|'alerts'|'settings'};
-type Event={id:number;event_name:string;severity:string;source:string;message:string;occurred_at:string;is_simulated:boolean};
-export default function Placeholder({auth,organization,isDemo,kind}:Props){
- const [events,setEvents]=useState<Event[]>([]);const [available,setAvailable]=useState(false);
- useEffect(()=>{if(kind==='events')void api<{available:boolean;data:Event[]}>('/api/demo/events').then(r=>{setAvailable(r.available);setEvents(r.data)}).catch(()=>setAvailable(false));},[kind]);
- const config={events:{title:'الأحداث',description:'سجل الأحداث المسجلة ضمن بيئة العرض التجريبية.',icon:RadioTower},alerts:{title:'التنبيهات',description:'إدارة القواعد متاحة عبر API، أما تقييم القواعد وإرسال الإشعارات الفعلية فما زالا قيد التنفيذ.',icon:Bell},settings:{title:'الإعدادات',description:'إعدادات الحساب ومساحة العمل ستتوفر هنا ضمن المراحل التالية.',icon:Settings}}[kind];const Icon=config.icon;
- return <AppLayout title={config.title} user={auth.user} organization={organization} isDemo={isDemo}><div className="page-heading"><div><p className="eyebrow">مساحة العمل</p><h1>{config.title}</h1><p>{config.description}</p></div></div>
- {kind==='events'?<>{available?<><div className="demo-ribbon"><span><Activity size={15}/> وضع العرض التجريبي</span><small>جميع السجلات التالية محاكاة وموسومة بوضوح.</small></div><div className="demo-data-panel"><div className="event-list">{events.map(event=><article className="event-row" key={event.id}><span className={`severity-dot ${event.severity}`}/><div className="event-main"><b>{event.event_name}</b><small>{event.message}</small></div><span className="event-source">{event.source}</span><time>{new Date(event.occurred_at).toLocaleString('ar')}</time><span className="simulated-label">محاكاة</span></article>)}</div></div></>:<div className="empty-panel"><Icon size={34}/><h2>لا توجد بيئة عرض بعد</h2><p>ارجع إلى النظرة العامة لتجهيز بيانات العرض التجريبية.</p></div>}</>:<div className="empty-panel"><Icon size={34}/><h2>{config.title} — مرحلة الربط</h2><p>{config.description}</p></div>}
- </AppLayout>
+import { copyText } from '../../lib/clipboard';
+
+type User = { id: number; name: string; email: string };
+type Project = {
+  id: number;
+  name: string;
+  environment: string;
+  created_at: string;
+  api_keys?: { id: number; name: string; key_prefix: string; last_used_at: string | null; created_at: string }[];
+};
+type Rule = {
+  id: number;
+  project_id: number;
+  name: string;
+  event_name: string;
+  threshold: number;
+  window_minutes: number;
+  enabled: boolean;
+  created_at: string;
+};
+type Props = {
+  auth: { user: User };
+  organization: { name: string } | null;
+  isDemo: boolean;
+  kind: 'events' | 'alerts' | 'settings';
+};
+type Event = {
+  id: number;
+  event_name: string;
+  severity: string;
+  source: string;
+  message: string;
+  occurred_at: string;
+  is_simulated: boolean;
+};
+
+const environmentLabels: Record<string, string> = {
+  production: 'إنتاج',
+  staging: 'اختبار',
+  development: 'تطوير',
+};
+
+export default function Placeholder({ auth, organization, isDemo, kind }: Props) {
+  const [events, setEvents] = useState<Event[]>([]);
+  const [available, setAvailable] = useState(false);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [rules, setRules] = useState<Rule[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<number | null>(null);
+  const [form, setForm] = useState({ name: '', event_name: '', threshold: '5', window_minutes: '10' });
+
+  async function loadEvents() {
+    const response = await api<{ available: boolean; data: Event[] }>('/api/demo/events');
+    setAvailable(response.available);
+    setEvents(response.data);
+  }
+
+  async function loadProjects() {
+    const response = await api<{ data: Project[] }>('/api/projects');
+    setProjects(response.data);
+    if (!selectedProject && response.data.length > 0) setSelectedProject(response.data[0].id);
+    const ruleGroups = await Promise.all(
+      response.data.map(async (project) => {
+        const result = await api<{ data: Rule[] }>(`/api/projects/${project.id}/alert-rules`);
+        return result.data;
+      }),
+    );
+    setRules(ruleGroups.flat());
+  }
+
+  async function refresh() {
+    setLoading(true);
+    setError('');
+    try {
+      if (kind === 'events') await loadEvents();
+      if (kind === 'alerts' || kind === 'settings') await loadProjects();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تحميل بيانات الصفحة.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refresh();
+  }, [kind]);
+
+  async function createRule(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedProject) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/api/projects/${selectedProject}/alert-rules`, {
+        method: 'POST',
+        body: JSON.stringify({
+          ...form,
+          threshold: Number(form.threshold),
+          window_minutes: Number(form.window_minutes),
+        }),
+      });
+      setShowForm(false);
+      setForm({ name: '', event_name: '', threshold: '5', window_minutes: '10' });
+      setNotice('تم إنشاء قاعدة التنبيه وحفظها.');
+      await loadProjects();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر إنشاء قاعدة التنبيه.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleRule(rule: Rule) {
+    setError('');
+    try {
+      await api(`/api/projects/${rule.project_id}/alert-rules/${rule.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: !rule.enabled }),
+      });
+      setRules((current) => current.map((item) => item.id === rule.id ? { ...item, enabled: !item.enabled } : item));
+      setNotice('تم تحديث حالة قاعدة التنبيه.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تحديث قاعدة التنبيه.');
+    }
+  }
+
+  async function deleteRule(rule: Rule) {
+    if (!window.confirm(`هل تريد حذف قاعدة "${rule.name}"؟`)) return;
+    setError('');
+    try {
+      await api(`/api/projects/${rule.project_id}/alert-rules/${rule.id}`, { method: 'DELETE' });
+      setRules((current) => current.filter((item) => item.id !== rule.id));
+      setNotice('تم حذف قاعدة التنبيه.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر حذف قاعدة التنبيه.');
+    }
+  }
+
+  async function copy(value: string, label: string) {
+    const success = await copyText(value);
+    setNotice(success ? `تم نسخ ${label} إلى الحافظة.` : 'تعذر النسخ. تحقق من صلاحية الحافظة في المتصفح.');
+  }
+
+  const config = {
+    events: { title: 'الأحداث', description: 'سجل الأحداث المسجلة ضمن بيئة العرض التجريبية.', icon: RadioTower },
+    alerts: { title: 'التنبيهات', description: 'قواعد التنبيه المحفوظة في مشاريع مساحة العمل.', icon: Bell },
+    settings: { title: 'الإعدادات', description: 'بيانات الحساب ومساحة العمل ومعلومات الربط.', icon: Settings },
+  }[kind];
+  const Icon = config.icon;
+
+  return (
+    <AppLayout title={config.title} user={auth.user} organization={organization} isDemo={isDemo}>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">مساحة العمل</p>
+          <h1>{config.title}</h1>
+          <p>{config.description}</p>
+        </div>
+        {kind === 'alerts' && !isDemo && (
+          <button className="primary-btn" onClick={() => setShowForm(true)} disabled={projects.length === 0}>
+            <Plus size={17} /> قاعدة تنبيه جديدة
+          </button>
+        )}
+      </div>
+
+      {notice && <div className="inline-feedback success" role="status"><Check size={15} />{notice}<button onClick={() => setNotice('')} aria-label="إغلاق الإشعار"><X size={14} /></button></div>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+
+      {loading ? (
+        <div className="empty-panel"><Activity size={28} /><h2>جارٍ تحميل البيانات</h2><p>يتم جلب البيانات المحفوظة لمساحة العمل.</p></div>
+      ) : kind === 'events' ? (
+        available ? (
+          <>
+            <div className="demo-ribbon"><span><Activity size={15} /> وضع العرض التجريبي</span><small>جميع السجلات التالية محاكاة وموسومة بوضوح.</small></div>
+            <div className="demo-data-panel">
+              <div className="event-list">
+                {events.map((event) => (
+                  <article className="event-row" key={event.id}>
+                    <span className={`severity-dot ${event.severity}`} />
+                    <div className="event-main"><b>{event.event_name}</b><small>{event.message}</small></div>
+                    <span className="event-source">{event.source}</span>
+                    <time>{new Date(event.occurred_at).toLocaleString('ar')}</time>
+                    <span className="simulated-label">محاكاة</span>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="empty-panel"><Icon size={34} /><h2>لا توجد أحداث عرض</h2><p>لا توجد حالياً بيانات عرض تجريبية مرتبطة بمساحة العمل.</p></div>
+        )
+      ) : kind === 'alerts' ? (
+        <>
+          <div className="demo-ribbon">
+            <span><ShieldCheck size={15} /> {isDemo ? 'قواعد عرض تجريبية' : 'قواعد محفوظة'}</span>
+            <small>{isDemo ? 'هذه القواعد للعرض فقط ولا ترسل إشعارات فعلية.' : 'يتم حفظ القواعد في قاعدة البيانات. محرك التقييم والإشعارات لم يُفعّل بعد.'}</small>
+          </div>
+          {rules.length === 0 ? (
+            <div className="empty-panel"><Bell size={34} /><h2>لا توجد قواعد تنبيه</h2><p>أنشئ أول قاعدة لتحديد اسم الحدث والحد العددي والفترة الزمنية.</p></div>
+          ) : (
+            <div className="rules-grid">
+              {rules.map((rule) => {
+                const project = projects.find((item) => item.id === rule.project_id);
+                return (
+                  <article className="rule-card" key={rule.id}>
+                    <div className="rule-card-head">
+                      <span className="project-icon"><Bell size={19} /></span>
+                      <span className={`rule-status ${rule.enabled ? 'is-enabled' : 'is-disabled'}`}>{rule.enabled ? 'مفعّلة' : 'متوقفة'}</span>
+                    </div>
+                    <h2>{rule.name}</h2>
+                    <code className="rule-event">{rule.event_name}</code>
+                    <div className="rule-meta">
+                      <span><b>{rule.threshold}</b> مرات</span>
+                      <span>خلال <b>{rule.window_minutes}</b> دقيقة</span>
+                    </div>
+                    <p className="rule-project">المشروع: {project?.name || 'مشروع غير معروف'}</p>
+                    {!isDemo && (
+                      <div className="rule-actions">
+                        <button className="secondary-btn" onClick={() => void toggleRule(rule)}>{rule.enabled ? 'إيقاف القاعدة' : 'تفعيل القاعدة'}</button>
+                        <button className="icon-action danger" onClick={() => void deleteRule(rule)} aria-label={`حذف ${rule.name}`}><Trash2 size={16} /></button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="demo-ribbon"><span><ShieldCheck size={15} /> {isDemo ? 'بيانات حساب العرض' : 'بيانات الحساب الفعلية'}</span><small>{isDemo ? 'حساب عام للقراءة فقط.' : 'هذه المعلومات مأخوذة من جلسة المستخدم وقاعدة البيانات.'}</small></div>
+          <section className="settings-section">
+            <div className="section-heading"><div><h2>الحساب</h2><p>معلومات المستخدم المسجّل دخوله.</p></div></div>
+            <div className="settings-grid">
+              <article className="setting-card"><span>الاسم</span><b>{auth.user.name}</b><button onClick={() => void copy(auth.user.name, 'الاسم')}><Copy size={14} /> نسخ</button></article>
+              <article className="setting-card"><span>البريد الإلكتروني</span><b dir="ltr">{auth.user.email}</b><button onClick={() => void copy(auth.user.email, 'البريد الإلكتروني')}><Copy size={14} /> نسخ</button></article>
+              <article className="setting-card"><span>معرّف المستخدم</span><b className="mono-value">#{auth.user.id}</b><button onClick={() => void copy(String(auth.user.id), 'معرّف المستخدم')}><Copy size={14} /> نسخ</button></article>
+            </div>
+          </section>
+          <section className="settings-section">
+            <div className="section-heading"><div><h2>مساحة العمل</h2><p>البيانات المرتبطة بحسابك.</p></div></div>
+            <div className="settings-grid">
+              <article className="setting-card"><span>اسم مساحة العمل</span><b>{organization?.name || 'غير محددة'}</b>{organization?.name && <button onClick={() => void copy(organization.name, 'اسم مساحة العمل')}><Copy size={14} /> نسخ</button>}</article>
+              <article className="setting-card"><span>عدد المشاريع</span><b className="mono-value">{projects.length}</b></article>
+              <article className="setting-card"><span>قواعد التنبيه</span><b className="mono-value">{rules.length}</b></article>
+            </div>
+          </section>
+          <section className="settings-section">
+            <div className="section-heading"><div><h2>المشاريع ومفاتيح API</h2><p>المفاتيح الكاملة لا تُعرض بعد إنشائها؛ تظهر مرة واحدة فقط.</p></div></div>
+            {projects.length === 0 ? <div className="empty-panel"><Settings size={28} /><h2>لا توجد مشاريع</h2><p>أنشئ مشروعاً لبدء إعداد التكامل.</p></div> : (
+              <div className="settings-project-list">
+                {projects.map((project) => (
+                  <article className="settings-project" key={project.id}>
+                    <div><b>{project.name}</b><small>{environmentLabels[project.environment] || project.environment} · #{project.id}</small></div>
+                    <div className="settings-key-list">
+                      {(project.api_keys || []).map((key) => (
+                        <div className="settings-key" key={key.id}>
+                          <code>{key.key_prefix}••••••</code>
+                          <span>{key.name}</span>
+                          <button onClick={() => void copy(key.key_prefix, 'بادئة مفتاح API')}><Copy size={13} /> نسخ البادئة</button>
+                        </div>
+                      ))}
+                      {(!project.api_keys || project.api_keys.length === 0) && <small>لا يوجد مفتاح API نشط.</small>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          <div className="notice-panel"><ShieldCheck size={18} /><p><b>حماية المفاتيح:</b> يخزّن النظام بصمة SHA-256 للمفتاح ولا يعيد إظهار قيمته الكاملة. لا تشارك المفاتيح في المتصفح أو المستودع.</p></div>
+        </>
+      )}
+
+      {showForm && kind === 'alerts' && !isDemo && (
+        <div className="modal-backdrop" onClick={() => setShowForm(false)}>
+          <section className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="rule-form-title" onClick={(event) => event.stopPropagation()}>
+            <div className="dialog-heading"><h2 id="rule-form-title">إنشاء قاعدة تنبيه</h2><button onClick={() => setShowForm(false)} aria-label="إغلاق"><X /></button></div>
+            <form className="auth-form" onSubmit={createRule}>
+              <label>المشروع<select required value={selectedProject ?? ''} onChange={(event) => setSelectedProject(Number(event.target.value))}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+              <label>اسم القاعدة<input required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="مثال: ارتفاع أخطاء الدفع" /></label>
+              <label>اسم الحدث<input required maxLength={160} value={form.event_name} onChange={(event) => setForm({ ...form, event_name: event.target.value })} placeholder="payment.failed" dir="ltr" /></label>
+              <div className="form-two-columns">
+                <label>الحد العددي<input required type="number" min="1" max="1000000" value={form.threshold} onChange={(event) => setForm({ ...form, threshold: event.target.value })} /></label>
+                <label>الفترة بالدقائق<input required type="number" min="1" max="1440" value={form.window_minutes} onChange={(event) => setForm({ ...form, window_minutes: event.target.value })} /></label>
+              </div>
+              {error && <p className="form-error" role="alert">{error}</p>}
+              <button className="primary-btn full" disabled={busy || !selectedProject}>{busy ? 'جارٍ الحفظ…' : 'حفظ قاعدة التنبيه'}</button>
+            </form>
+          </section>
+        </div>
+      )}
+    </AppLayout>
+  );
 }
