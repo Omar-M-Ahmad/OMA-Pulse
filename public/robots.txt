@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /app
+Disallow: /api
+Disallow: /login
+Disallow: /register
+Disallow: /demo
 
 Sitemap: https://oma-pulse-preview-mcem.onrender.com/sitemap.xml

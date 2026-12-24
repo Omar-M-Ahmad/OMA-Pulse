@@ -40,7 +40,7 @@ export default function Login({ demoAccount }: Props) {
 
   return (
     <>
-      <Head title="تسجيل الدخول" />
+      <Head title="تسجيل الدخول"><meta name="robots" content="noindex,nofollow" /></Head>
       <main className="auth-screen" dir="rtl">
         <Link href="/" className="auth-brand"><span className="brand-mark">ن</span><span><b>نبض</b><small>OMA PULSE</small></span></Link>
         <section className="auth-card">

@@ -15,7 +15,9 @@
     <meta property="og:description" content="نظّم استقبال الأحداث التشغيلية وتابع ما يحدث في تطبيقاتك من مساحة عمل واحدة.">
     <meta property="og:url" content="https://oma-pulse-preview-mcem.onrender.com/">
     <meta name="twitter:card" content="summary">
-    <link rel="canonical" href="https://oma-pulse-preview-mcem.onrender.com/">
+    @if(request()->path() === '/')
+        <link rel="canonical" href="https://oma-pulse-preview-mcem.onrender.com/">
+    @endif
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="alternate icon" href="/favicon.svg">
     <link rel="apple-touch-icon" href="/favicon.svg">

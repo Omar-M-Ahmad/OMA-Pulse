@@ -14,7 +14,7 @@ const nav = [
 export default function AppLayout({ title, user, organization, isDemo = false, children }: Props) {
   const [open, setOpen] = useState(false);
   async function logout() { try { await api('/api/logout', { method: 'POST', body: '{}' }); router.visit('/'); } catch { window.location.href = '/'; } }
-  return <><Head title={title}/><div className="app-shell" dir="rtl">
+  return <><Head title={title}><meta name="robots" content="noindex,nofollow" /></Head><div className="app-shell" dir="rtl">
     {open && <button className="mobile-scrim" aria-label="إغلاق القائمة" onClick={()=>setOpen(false)}/>}
     <aside className={`app-sidebar ${open?'is-open':''}`}>
       <Link href="/" className="brand-lockup"><span className="brand-mark">ن</span><span><b>نبض</b><small>OMA PULSE</small></span></Link>
