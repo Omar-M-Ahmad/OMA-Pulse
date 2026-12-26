@@ -5,7 +5,7 @@ import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
 
 type Props = { auth: { user: { name: string; email: string } }; organization: { name: string } | null; isDemo: boolean };
-type EventItem = { id: string | number; event_name: string; severity: string; source: string; message: string; occurred_at: string; project_name?: string; is_simulated?: boolean };
+type EventItem = { id: string | number; event_name: string; severity: string; source: string; message: string; occurred_at: string; received_at?: string; project_name?: string; is_simulated?: boolean };
 type Metrics = { projects: number; total: number; errors: number; critical: number; warnings: number; sources: number; alerts: number };
 type Overview = { data: { metrics: Metrics; timeline: { hour: string; total: number }[]; recent_events: EventItem[] } };
 type DemoOverview = { available: boolean; data: { metrics: Metrics; timeline: { hour: string; total: number }[]; recent_events: EventItem[] } | null };
