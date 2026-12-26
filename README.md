@@ -1,66 +1,89 @@
 # نبض | OMA Pulse
 
-منصة عربية لمراقبة الأحداث التشغيلية واستقبالها وتحليلها في الوقت الفعلي.
+منصة عربية لاستقبال الأحداث التشغيلية والتحقق منها وتخزينها وتقييم قواعد التنبيه.
 
-## المشكلة
+## ما يعمل في دورة الحدث
 
-تنتج التطبيقات والخدمات أحداثاً تشغيلية كثيرة. وعندما تتوزع هذه الأحداث بين أدوات وسجلات متعددة، يصبح اكتشاف الأعطال والأنماط غير المعتادة وفهم أثرها أبطأ وأكثر صعوبة.
+1. ينشئ المستخدم مشروعاً ويحصل على مفتاح API يظهر مرة واحدة.
+2. يرسل الخادم الخاص بالعميل الحدث إلى `POST /api/ingest/v1/events`.
+3. يمر الطلب من Laravel إلى محرك Rust/Axum الداخلي.
+4. يتحقق Rust من SHA-256 لمفتاح المشروع ومن أنه نشط ويتبع مشروعاً حقيقياً.
+5. يُحفظ الحدث في PostgreSQL مع المؤسسة والمشروع.
+6. تُقيّم قواعد المشروع النشطة المطابقة للحدث داخل معاملة قاعدة البيانات.
+7. تُنشأ حادثة تنبيه واحدة لكل قاعدة ونافذة UTC عند تحقق الحد.
+8. تظهر الأحداث والحوادث في لوحة التحكم، ويتم تحديثها كل 15 ثانية.
 
-## الحل
-
-يوحّد نبض مسار استقبال الأحداث من التطبيقات والخدمات، ويتحقق من بنيتها ومصدرها، ثم يجهزها للتخزين والتحليل. يهدف المنتج إلى توفير مستكشف أحداث موحد، وتحليلات زمنية، واكتشاف الحالات الشاذة، وتنبيهات قابلة للتخصيص.
+تظل بيانات المشاريع والأحداث التجريبية منفصلة عن بيانات الأحداث الحقيقية.
 
 ## التقنيات
 
-- Laravel 13: منطق التطبيق والواجهات الخلفية.
-- Inertia.js وReact 19 وTypeScript: واجهة تفاعلية عربية باتجاه RTL.
-- Vite: بناء أصول الواجهة.
-- Rust وAxum وTokio: محرك استقبال الأحداث.
-- PostgreSQL على Neon: الحسابات والمشاريع ومفاتيح API والجلسات والأحداث والحوادث وقواعد التنبيه.
-- Redis وClickHouse: خدمات محلية/اختيارية للتوسع والتحليلات؛ ليست ضمن مسار الأحداث المنشور حالياً.
-
-## حالة التنفيذ
-
-يتضمن المستودع واجهة تعريفية، ومساحة تجربة تفاعلية محلية، ومحرك Rust أولياً، ومخطط ClickHouse، وطبقة تحكم خادمية للحسابات ومساحات العمل والمشاريع ومفاتيح API وقواعد التنبيه. PostgreSQL متصل على Neon Free، وتُخزّن جلسات المستخدمين في قاعدة البيانات.
-
-**حدود النسخة الحالية:** مساحة التجربة المحلية تستخدم \`/demo\` و\`localStorage\` وبيانات توضيحية؛ أما \`/dashboard\` فيحوّل المستخدم إلى مساحة التطبيق بعد تسجيل الدخول. استقبال الأحداث متعدد المشاريع وربط مفاتيح المشاريع بمحرك Rust وتقييم قواعد التنبيه وإرسال الإشعارات لم تكتمل بعد.
+- Laravel 13: الحسابات، المشاريع، واجهات الإدارة وقراءة الأحداث.
+- Inertia.js وReact 19 وTypeScript: واجهة عربية RTL.
+- Rust وAxum وTokio وSQLx: استقبال الأحداث والتحقق من المفاتيح وتقييم قواعد التنبيه.
+- PostgreSQL على Neon: المصدر الدائم للحسابات والأحداث والحوادث.
+- Redis وClickHouse: خيارات محلية/مستقبلية للتوسع والتحليلات؛ لا تدخل في مسار الحدث المنشور حالياً.
 
 ## تشغيل محلي
 
-المتطلبات: PHP 8.2+، Composer 2، Node.js 22+، npm، Rust stable، Docker Compose.
+المتطلبات: PHP 8.3+، Composer 2، Node.js 22+، npm، Rust 1.85+، Docker Compose.
 
-1. استنسخ المستودع: \`git clone https://github.com/Omar-M-Ahmad/OMA-Pulse.git\`
-2. ادخل المجلد: \`cd OMA-Pulse\`
-3. انسخ إعدادات Laravel: \`cp .env.example .env\`
-4. جهز مجلدات Laravel: \`mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs\`
-5. ثبّت اعتماديات PHP: \`composer install\`
-6. أنشئ مفتاح التطبيق: \`php artisan key:generate\`
-7. ثبّت اعتماديات الواجهة: \`npm install\`
-8. شغّل الخدمات المحلية: \`docker compose up -d postgres redis clickhouse\`
-9. نفّذ ترحيلات قاعدة البيانات: \`php artisan migrate\`
-10. شغّل Laravel: \`php artisan serve --host=0.0.0.0 --port=8000\`
-11. شغّل Vite في نافذة أخرى: \`npm run dev\`
-12. افتح \`http://localhost:8000\` ثم \`/demo\` للمعاينة.
+1. استنسخ المستودع:
+   `git clone https://github.com/Omar-M-Ahmad/OMA-Pulse.git`
+2. ادخل المجلد:
+   `cd OMA-Pulse`
+3. انسخ إعدادات Laravel:
+   `cp .env.example .env`
+4. جهز مجلدات Laravel:
+   `mkdir -p bootstrap/cache storage/framework/cache storage/framework/sessions storage/framework/views storage/logs`
+5. ثبّت اعتماديات PHP والواجهة:
+   `composer install && npm install`
+6. أنشئ مفتاح التطبيق:
+   `php artisan key:generate`
+7. شغّل PostgreSQL ومحرك Rust:
+   `docker compose up -d postgres engine`
+8. تأكد أن `.env` يحتوي:
+   `DB_URL=postgresql://pulse:local-pulse-password@127.0.0.1:5432/pulse`
+   و
+   `PULSE_ENGINE_URL=http://127.0.0.1:8081`
+9. نفّذ ترحيلات قاعدة البيانات:
+   `php artisan migrate`
+10. شغّل Laravel:
+    `php artisan serve --host=0.0.0.0 --port=8000`
+11. شغّل Vite في نافذة أخرى:
+    `npm run dev`
+12. افتح `http://localhost:8000`.
 
-## واجهات API الخادمية
+يجب تشغيل Laravel migrations قبل إرسال أول حدث حتى تكون جداول `events` و`alert_incidents` موجودة. Docker Compose يشغّل محرك Rust على المنفذ المحلي 8081، بينما يستقبل Laravel الطلبات العامة ويمررها للمحرك داخلياً.
 
-تستخدم \`/api/*\` جلسة Laravel وCSRF، وليست مفاتيح API للمطورين. راجع \`docs/architecture/control-plane.md\` للمسارات ونموذج الأمان.
+## تكامل تطبيق عميل
 
-لتشغيل محرك Rust، انسخ \`engine/.env.example\` إلى \`engine/.env\`، ثم نفّذ \`cargo run\` من مجلد \`engine\` بعد تشغيل ClickHouse.
+- أنشئ مشروعاً من `/app/projects`.
+- انسخ مفتاح API الكامل فور إنشائه وخزّنه في متغير بيئة على خادم تطبيقك.
+- أرسل الأحداث إلى `POST /api/ingest/v1/events` مع `Authorization: Bearer <project-key>`.
+- استخدم `Idempotency-Key` ثابتاً عند إعادة محاولة الطلب نفسه.
+- راجع [عقد استقبال الأحداث](docs/api/event-ingestion.md) للأمثلة والاستجابات.
+
+لا تضع مفاتيح المشاريع في كود المتصفح أو في المستودع.
 
 ## الاختبارات
 
-- الواجهة: \`npm run lint\`، \`npm run typecheck\`، \`npm run build\`.
-- Laravel: \`composer validate\`، \`php artisan test\`.
-- Rust: \`cargo fmt --all\`، \`cargo clippy --all-targets --all-features -- -D warnings\`، \`cargo test\`.
+- الواجهة: `npm run lint`، `npm run typecheck`، `npm run build`.
+- Laravel: `composer validate`، `php artisan test`.
+- Rust: `cargo fmt --all`، `cargo clippy --all-targets --all-features -- -D warnings`، `cargo test`.
 
 ## النشر
 
-راجع \`docs/deployment-render.md\`. معاينة Render تستخدم خطة Free مع PostgreSQL دائم على Neon Free. سر الاتصال يضاف إلى Render كمتغير \`DB_URL\` ولا يُحفظ في Git. حدود الخطة المجانية لا تمثل ضماناً لتوفر إنتاجي أو سعة تجارية.
+راجع [دليل Render](docs/deployment-render.md). خدمة المعاينة تستخدم خطة Render Free وقاعدة Neon Free، وتشغل Laravel وRust داخل الحاوية نفسها دون إنشاء موارد مدفوعة جديدة.
 
-## المصطلحات
+## حدود النسخة الحالية
 
-راجع \`docs/terminology.md\` للحفاظ على اتساق النصوص والمفاهيم داخل المنتج.
-راجع \`docs/api/event-ingestion.md\` لمعرفة عقد محرك Rust الحالي.
+- PostgreSQL هو مخزن الأحداث الفعلي؛ ClickHouse غير متصل بمسار الأحداث المنشور.
+- التنبيهات حوادث داخل التطبيق، ولا يوجد إرسال بريد أو Slack أو Webhook.
+- نوافذ التنبيه ثابتة ومحاذاة إلى UTC.
+- حد الطلبات الحالي على Laravel حسب IP، وليس موزعاً حسب API key.
+- تحديث اللوحة polling كل 15 ثانية، وليس WebSocket.
+- خطط Free للمعاينة والاختبار وليست ضماناً لتوافر أو سعة تجارية.
+
+راجع `docs/architecture.md` و`docs/security.md` للتفاصيل الهندسية والأمنية.
 
 صُمّم وطُوّر بواسطة **Omar Ahmad — OMA**.
