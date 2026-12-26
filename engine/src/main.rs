@@ -335,7 +335,7 @@ async fn persist_event(
         let rule_id: i64 = rule.try_get("id")?;
         let threshold: i32 = rule.try_get("threshold")?;
         let window_minutes: i32 = rule.try_get("window_minutes")?;
-        let window_seconds = window_minutes * 60;
+        let window_seconds = i64::from(window_minutes) * 60;
         let epoch = received_at.timestamp();
         let window_start = epoch - epoch.rem_euclid(window_seconds);
         let window_started_at = DateTime::from_timestamp(window_start, 0)
