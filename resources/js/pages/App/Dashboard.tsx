@@ -1,28 +1,109 @@
 import { useEffect, useState } from 'react';
 import { Link } from '@inertiajs/react';
-import { Activity, ArrowLeft, Bell, Boxes, CirclePlus, Code2, RadioTower, ShieldCheck, TriangleAlert, Zap } from 'lucide-react';
+import { Activity, ArrowLeft, Bell, Boxes, CirclePlus, Code2, RadioTower, ShieldCheck, TriangleAlert } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
-type Props={auth:{user:{name:string;email:string}};organization:{name:string}|null;isDemo:boolean};
-type Overview={available:boolean;data:null|{project:{name:string};metrics:{projects:number;total:number;errors:number;critical:number;warnings:number;sources:number;alerts:number};timeline:{hour:string;total:number}[];recent_events:{id:number;event_name:string;severity:string;source:string;message:string;occurred_at:string;is_simulated:boolean}[]}};
-export default function Dashboard({auth,organization,isDemo}:Props){
- const [overview,setOverview]=useState<Overview|null>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
- async function load(){try{setOverview(await api<Overview>('/api/demo/overview'));}catch(e){setError(e instanceof Error?e.message:'تعذر تحميل بيانات العرض.');}}
- useEffect(()=>{void load();},[]);
- async function activate(){setBusy(true);setError('');try{await api('/api/demo/activate',{method:'POST',body:'{}'});await load();}catch(e){setError(e instanceof Error?e.message:'تعذر تجهيز بيئة العرض.');}finally{setBusy(false);}}
- const data=overview?.data;const metrics=data?.metrics;
- return <AppLayout title="نظرة عامة" user={auth.user} organization={organization} isDemo={isDemo}>
- <div className="page-heading"><div><p className="eyebrow">مساحة العمل</p><h1>مرحباً، {auth.user.name.split(' ')[0]}</h1><p>نظرة تشغيلية على مشاريعك وأحداثها.</p></div><Link href="/app/projects" className="primary-btn"><CirclePlus size={17}/> إدارة المشاريع</Link></div>
- {error&&<p className="form-error">{error}</p>}
- {!data?<section className="welcome-panel"><div><span className="panel-kicker"><Activity size={15}/> بيئة عرض جاهزة</span><h2>استكشف نبض بأربعة مشاريع تشغيلية تحاكي الواقع.</h2><p>سنجهّز متجراً إلكترونياً وتطبيق توصيل ومنصة SaaS ونظام حجوزات، مع 600 حدث محاكى و12 قاعدة تنبيه. كل البيانات موسومة كمحاكاة ولا تختلط بأحداثك الحقيقية.</p><button className="primary-btn" onClick={activate} disabled={busy}><Zap size={16}/>{busy?'جارٍ تجهيز البيانات…':'تجهيز بيئة العرض'}</button></div><div className="welcome-art"><div className="pulse-ring"><Activity size={42}/></div></div></section>:<>
- <div className="demo-ribbon"><span><Activity size={15}/> وضع العرض التجريبي</span><b>{metrics!.projects.toLocaleString('ar')} مشاريع تجريبية · {metrics!.total.toLocaleString('ar')} حدث</b><small>البيانات التالية مولّدة لأغراض العرض وليست أحداثاً حقيقية.</small></div>
- <div className="metric-grid">
- {[{label:'إجمالي الأحداث',value:metrics!.total.toLocaleString('ar'),icon:Activity},{label:'أخطاء',value:metrics!.errors.toLocaleString('ar'),icon:TriangleAlert},{label:'تحذيرات',value:metrics!.warnings.toLocaleString('ar'),icon:Bell},{label:'مصادر الأحداث',value:metrics!.sources.toLocaleString('ar'),icon:RadioTower},{label:'قواعد التنبيه',value:metrics!.alerts.toLocaleString('ar'),icon:ShieldCheck}].map(({label,value,icon:Icon})=><article className="metric-tile" key={label}><div><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>ضمن بيانات العرض المحاكية</small></article>)}
- </div>
- <section className="demo-data-panel"><div className="section-heading"><div><h2>حركة الأحداث</h2><p>توزيع الأحداث خلال آخر 24 ساعة</p></div><span className="demo-tag">SIMULATED</span></div><div className="timeline-bars">{data.timeline.map((item,i)=><div className="timeline-column" key={item.hour+i}><div className="timeline-bar" style={{height:`${Math.max(8,item.total/Math.max(1,...data.timeline.map(x=>x.total))*100)}%`}}/><small>{item.hour}</small></div>)}</div></section>
- <section className="demo-data-panel"><div className="section-heading"><div><h2>أحدث الأحداث</h2><p>آخر الأحداث المسجلة عبر مشاريع العرض الأربعة</p></div><Link className="text-link" href="/app/events">عرض كل الأحداث <ArrowLeft size={15}/></Link></div><div className="event-list">{data.recent_events.map(event=><article className="event-row" key={event.id}><span className={`severity-dot ${event.severity}`}/><div className="event-main"><b>{event.event_name}</b><small>{event.message}</small></div><span className="event-source">{event.source}</span><time>{new Date(event.occurred_at).toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'})}</time><span className="simulated-label">محاكاة</span></article>)}</div></section>
- <div className="notice-panel"><RadioTower size={18}/><p><b>تنبيه تقني:</b> هذه الأحداث محفوظة في مخزن منفصل لبيانات العرض. لم يتم إرسالها إلى محرك الاستقبال Rust أو تسجيلها كأحداث واردة من عميل حقيقي.</p></div>
- </>}
- <div className="section-heading"><div><h2>مسار البدء</h2><p>اربط أنظمتك الحقيقية عندما تكون جاهزاً.</p></div></div><div className="onboarding-grid"><article className="onboarding-card"><span className="step-number">01</span><Boxes/><h3>أنشئ مشروعاً</h3><p>افصل كل تطبيق أو خدمة تريد مراقبتها.</p><Link href="/app/projects">إدارة المشاريع <ArrowLeft size={14}/></Link></article><article className="onboarding-card"><span className="step-number">02</span><ShieldCheck/><h3>جهّز مفتاح API</h3><p>أنشئ مفتاحاً خاصاً بالمشروع واحفظه بأمان.</p><span className="muted-note">من صفحة المشاريع</span></article><article className="onboarding-card"><span className="step-number">03</span><Code2/><h3>اربط تطبيقك</h3><p>اتبع عقد الأحداث ودليل التكامل.</p><Link href="https://github.com/Omar-M-Ahmad/OMA-Pulse">دليل المطور <ArrowLeft size={14}/></Link></article><article className="onboarding-card"><span className="step-number">04</span><Bell/><h3>اضبط التنبيهات</h3><p>قواعد العرض موجودة؛ محرك التقييم والإشعارات قيد التطوير.</p><Link href="/app/alerts">قواعد التنبيه <ArrowLeft size={14}/></Link></article></div>
- </AppLayout>;
+
+type Props = { auth: { user: { name: string; email: string } }; organization: { name: string } | null; isDemo: boolean };
+type EventItem = { id: string | number; event_name: string; severity: string; source: string; message: string; occurred_at: string; project_name?: string; is_simulated?: boolean };
+type Metrics = { projects: number; total: number; errors: number; critical: number; warnings: number; sources: number; alerts: number };
+type Overview = { data: { metrics: Metrics; timeline: { hour: string; total: number }[]; recent_events: EventItem[] } };
+type DemoOverview = { available: boolean; data: { metrics: Metrics; timeline: { hour: string; total: number }[]; recent_events: EventItem[] } | null };
+
+export default function Dashboard({ auth, organization, isDemo }: Props) {
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [demo, setDemo] = useState<DemoOverview | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    try {
+      const [liveResult, demoResult] = await Promise.all([
+        api<Overview>('/api/overview'),
+        api<DemoOverview>('/api/demo/overview'),
+      ]);
+      setOverview(liveResult);
+      setDemo(demoResult);
+      setError('');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تحميل بيانات لوحة التحكم.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+    const interval = window.setInterval(() => void load(), 15000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const metrics = overview?.data.metrics;
+  const simulated = demo?.data;
+
+  return (
+    <AppLayout title="نظرة عامة" user={auth.user} organization={organization} isDemo={isDemo}>
+      <div className="page-heading">
+        <div><p className="eyebrow">مساحة العمل</p><h1>مرحباً، {auth.user.name.split(' ')[0]}</h1><p>مؤشرات الأحداث الحقيقية والتنبيهات الواردة إلى مشاريعك.</p></div>
+        <Link href="/app/projects" className="primary-btn"><CirclePlus size={17} /> إدارة المشاريع</Link>
+      </div>
+
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {loading && !overview ? (
+        <div className="empty-panel"><Activity size={28} /><h2>جارٍ تحميل المؤشرات</h2><p>نتصل بقاعدة بيانات الأحداث ومساحة العمل.</p></div>
+      ) : metrics && (
+        <>
+          <div className="demo-data-panel">
+            <div className="section-heading"><div><h2>البيانات الحقيقية</h2><p>تُحتسب من الأحداث التي وصلت عبر مفاتيح مشاريعك.</p></div><span className="rule-status is-enabled">LIVE</span></div>
+            <div className="metric-grid">
+              {[
+                { label: 'إجمالي الأحداث', value: metrics.total, icon: Activity },
+                { label: 'أخطاء', value: metrics.errors, icon: TriangleAlert },
+                { label: 'تحذيرات', value: metrics.warnings, icon: Bell },
+                { label: 'مصادر الأحداث', value: metrics.sources, icon: RadioTower },
+                { label: 'تنبيهات مفتوحة', value: metrics.alerts, icon: ShieldCheck },
+              ].map(({ label, value, icon: Icon }) => (
+                <article className="metric-tile" key={label}><div><span>{label}</span><Icon size={18} /></div><strong>{value.toLocaleString('ar')}</strong><small>من بيانات مشاريعك الحقيقية</small></article>
+              ))}
+            </div>
+            {metrics.total === 0 && <div className="inline-feedback"><Code2 size={16} /> لم تصل أحداث حقيقية بعد. أنشئ مشروعاً واستخدم مفتاحه لإرسال أول حدث.</div>}
+          </div>
+
+          <section className="demo-data-panel">
+            <div className="section-heading"><div><h2>أحدث الأحداث الحقيقية</h2><p>آخر الأحداث المسجلة من تطبيقاتك.</p></div><Link className="text-link" href="/app/events">سجل الأحداث <ArrowLeft size={15} /></Link></div>
+            {overview.data.recent_events.length === 0 ? (
+              <div className="empty-panel"><RadioTower size={28} /><h2>بانتظار أول حدث</h2><p>بعد إرسال حدث باستخدام مفتاح API سيظهر هنا تلقائياً.</p><Link className="text-link" href="/app/projects">عرض المشاريع ومفاتيح الربط <ArrowLeft size={14} /></Link></div>
+            ) : (
+              <div className="event-list">{overview.data.recent_events.map((event) => (
+                <article className="event-row" key={event.id}><span className={`severity-dot ${event.severity}`} /><div className="event-main"><b>{event.event_name}</b><small>{event.message} · {event.project_name}</small></div><span className="event-source">{event.source}</span><time>{new Date(event.received_at || event.occurred_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</time><span className="rule-status is-enabled">حقيقي</span></article>
+              ))}</div>
+            )}
+          </section>
+
+          {simulated && (
+            <section className="demo-data-panel">
+              <div className="section-heading"><div><h2>بيئة العرض التجريبية</h2><p>بيانات منفصلة لتجربة واجهة نبض. لا تدخل في مؤشرات الأحداث الحقيقية.</p></div><span className="demo-tag">SIMULATED</span></div>
+              <div className="metric-grid">
+                <article className="metric-tile"><div><span>مشاريع العرض</span><Boxes size={18} /></div><strong>{simulated.metrics.projects.toLocaleString('ar')}</strong><small>مشاريع محاكاة</small></article>
+                <article className="metric-tile"><div><span>أحداث العرض</span><Activity size={18} /></div><strong>{simulated.metrics.total.toLocaleString('ar')}</strong><small>أحداث مولّدة</small></article>
+                <article className="metric-tile"><div><span>قواعد العرض</span><Bell size={18} /></div><strong>{simulated.metrics.alerts.toLocaleString('ar')}</strong><small>قواعد توضيحية</small></article>
+              </div>
+              <div className="event-list">{simulated.recent_events.slice(0, 4).map((event) => (
+                <article className="event-row" key={event.id}><span className={`severity-dot ${event.severity}`} /><div className="event-main"><b>{event.event_name}</b><small>{event.message}</small></div><span className="event-source">{event.source}</span><span className="simulated-label">محاكاة</span></article>
+              ))}</div>
+              <p className="copy-feedback"><Link href="/app/events" className="text-link">عرض سجل الأحداث <ArrowLeft size={14} /></Link></p>
+            </section>
+          )}
+        </>
+      )}
+
+      <div className="section-heading"><div><h2>مسار البدء</h2><p>اربط تطبيقك وابدأ استقبال الأحداث الحقيقية.</p></div></div>
+      <div className="onboarding-grid">
+        <article className="onboarding-card"><span className="step-number">01</span><Boxes /><h3>أنشئ مشروعاً</h3><p>افصل كل تطبيق أو خدمة تريد مراقبتها.</p><Link href="/app/projects">إدارة المشاريع <ArrowLeft size={14} /></Link></article>
+        <article className="onboarding-card"><span className="step-number">02</span><ShieldCheck /><h3>احفظ مفتاح API</h3><p>المفتاح خاص بالمشروع ويظهر كاملاً مرة واحدة.</p><Link href="/app/projects">مفاتيح المشاريع <ArrowLeft size={14} /></Link></article>
+        <article className="onboarding-card"><span className="step-number">03</span><Code2 /><h3>أرسل الأحداث</h3><p>استخدم واجهة الاستقبال الآمنة من الخادم إلى الخادم.</p><Link href="https://github.com/Omar-M-Ahmad/OMA-Pulse/blob/main/docs/api/event-ingestion.md">دليل التكامل <ArrowLeft size={14} /></Link></article>
+        <article className="onboarding-card"><span className="step-number">04</span><Bell /><h3>راقب التنبيهات</h3><p>تُقيّم القواعد عند وصول الأحداث وتُنشأ تنبيهات داخل المنصة.</p><Link href="/app/alerts">قواعد التنبيه <ArrowLeft size={14} /></Link></article>
+      </div>
+    </AppLayout>
+  );
 }
