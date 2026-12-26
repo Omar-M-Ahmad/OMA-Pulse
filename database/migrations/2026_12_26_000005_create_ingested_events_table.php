@@ -33,7 +33,7 @@ return new class extends Migration {
             $table->foreignId('alert_rule_id')->constrained('alert_rules')->cascadeOnDelete();
             $table->string('event_name', 160);
             $table->unsignedInteger('threshold');
-            $table->unsignedInteger('observed_count');
+            $table->unsignedBigInteger('observed_count');
             $table->timestampTz('window_started_at');
             $table->timestampTz('triggered_at')->useCurrent();
             $table->timestampTz('acknowledged_at')->nullable();
