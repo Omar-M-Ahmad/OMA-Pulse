@@ -7,7 +7,7 @@
 - خدمة واحدة Docker على Render Free في Frankfurt.
 - Health check: `/up`.
 - النشر التلقائي عند كل commit على `main`.
-- Dockerfile يبني Laravel وواجهة React ومحرك Rust، ثم يشغل Laravel على المنفذ العام ومحرك Rust على `127.0.0.1:8081` داخل الحاوية نفسها.
+- Dockerfile يبني Laravel وواجهة React ومحرك Rust وNginx؛ يستقبل Nginx على المنفذ العام، ويمرر ingestion مباشرة إلى Rust على `127.0.0.1:8081`، بينما يمرر بقية المسارات إلى Laravel على `127.0.0.1:8000`.
 - لا تُنشأ خدمة Render إضافية أو قاعدة بيانات مدفوعة.
 
 ## متغيرات البيئة
