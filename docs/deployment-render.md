@@ -7,7 +7,7 @@
 - خدمة واحدة Docker على Render Free في Frankfurt.
 - Health check: `/up`.
 - النشر التلقائي عند كل commit على `main`.
-- Dockerfile يبني Laravel وواجهة React ومحرك Rust وNginx؛ يستقبل Nginx على المنفذ العام، ويمرر ingestion مباشرة إلى Rust على `127.0.0.1:8081`، بينما يمرر بقية المسارات إلى Laravel على `127.0.0.1:8000`.
+- Dockerfile يبني Laravel وواجهة React ومحرك Rust وNginx؛ يستقبل Nginx على المنفذ العام، ويمرر ingestion مباشرة إلى Rust على `127.0.0.1:8081`، بينما يمرر بقية المسارات إلى PHP-FPM/Laravel على `127.0.0.1:9000`.
 - لا تُنشأ خدمة Render إضافية أو قاعدة بيانات مدفوعة.
 
 ## متغيرات البيئة
@@ -22,7 +22,7 @@
 - `RUST_LOG=info`.
 - `MAX_EVENT_BYTES=65536`.
 
-Docker entrypoint ينفذ migrations وDemoAccountSeeder قبل تشغيل Rust وLaravel. محرك Rust يستخدم نفس DB_URL ويعطل statement cache للتوافق مع Neon PgBouncer.
+Docker entrypoint ينفذ migrations وDemoAccountSeeder قبل تشغيل Rust وPHP-FPM. إعداد PHP-FPM يمرر متغيرات البيئة للتطبيق ويحدد عدد العمال لتناسب موارد الخطة المجانية. محرك Rust يستخدم نفس DB_URL ويعطل statement cache للتوافق مع Neon PgBouncer.
 
 ## مخزن الأحداث
 
