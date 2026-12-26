@@ -80,6 +80,7 @@ Idempotency-Key: <unique-request-id>
 | `400` | `invalid_idempotency_key` | مفتاح تكرار فارغ أو أطول من 128 حرفاً |
 | `401` | `unauthorized` | مفتاح مشروع غير صالح أو ملغى |
 | `413` | — | تجاوز حجم الطلب |
+| `429` | — | تجاوز حد الطلبات حسب عنوان IP |
 | `422` | `invalid_event` | بيانات الحدث غير صالحة |
 | `503` | `database_unavailable` / `persistence_failed` | تعذر التحقق أو التخزين |
 
