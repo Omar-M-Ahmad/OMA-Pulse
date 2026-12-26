@@ -341,7 +341,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
             </div>
           )}
           <section className="settings-section">
-            <div className="section-heading"><div><h2>التنبيهات الناتجة</h2><p>تُنشأ تلقائياً عندما يتجاوز الحدث الحد المحدد ضمن نافذة زمنية ثابتة.</p></div><span className="rule-status ${incidents.some((item) => !item.acknowledged_at) ? 'is-enabled' : 'is-disabled'}">{incidents.filter((item) => !item.acknowledged_at).length} مفتوح</span></div>
+            <div className="section-heading"><div><h2>التنبيهات الناتجة</h2><p>تُنشأ تلقائياً عندما يتجاوز الحدث الحد المحدد ضمن نافذة زمنية ثابتة.</p></div><span className={incidents.some((item) => !item.acknowledged_at) ? 'rule-status is-enabled' : 'rule-status is-disabled'}>{incidents.filter((item) => !item.acknowledged_at).length} مفتوح</span></div>
             {incidents.length === 0 ? (
               <div className="empty-panel"><Bell size={28} /><h2>لا توجد تنبيهات ناتجة بعد</h2><p>ستظهر الحوادث هنا فور تحقق إحدى قواعد التنبيه على الأحداث الحقيقية.</p></div>
             ) : (
