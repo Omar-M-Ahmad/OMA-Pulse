@@ -227,7 +227,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
           <p>{config.description}</p>
         </div>
         {kind === 'alerts' && !isDemo && (
-          <button className="primary-btn" onClick={() => setShowForm(true)} disabled={projects.length === 0}>
+          <button className="primary-btn" onClick={() => { setEditingRuleId(null); setForm({ name: '', event_name: '', threshold: '5', window_minutes: '10' }); setShowForm(true); }} disabled={projects.length === 0}>
             <Plus size={17} /> قاعدة تنبيه جديدة
           </button>
         )}
