@@ -40,7 +40,10 @@ Route::middleware('auth')->prefix('app')->group(function (): void {
 
 Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(function (): void {
     Route::post('/ingest/v1/events', [IngestController::class, 'store'])
-        ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+        ->withoutMiddleware([
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+            \Illuminate\Session\Middleware\StartSession::class,
+        ])
         ->middleware('throttle:120,1');
     Route::middleware('guest')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
