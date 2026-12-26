@@ -69,9 +69,25 @@ class ProjectController extends Controller
         ], 201);
     }
 
+    public function update(Request $request, Project $project): JsonResponse
+    {
+        $this->authorizeProject($request, $project);
+        abort_unless(! $project->is_demo, 422, 'لا يمكن تعديل مشاريع المحاكاة.');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'environment' => ['required', 'in:development,staging,production'],
+        ]);
+
+        $project->update($data);
+
+        return response()->json(['data' => $project->refresh()]);
+    }
+
     public function rotateKey(Request $request, Project $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        abort_unless(! $project->is_demo, 422, 'لا يمكن تدوير مفاتيح مشاريع المحاكاة.');
 
         $plainKey = 'pulse_live_'.Str::random(48);
 
@@ -95,6 +111,7 @@ class ProjectController extends Controller
     public function destroy(Request $request, Project $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        abort_unless(! $project->is_demo, 422, 'لا يمكن حذف مشاريع المحاكاة.');
         $project->delete();
 
         return response()->json(['message' => 'تم حذف المشروع ومفاتيحه وقواعده المرتبطة.']);
