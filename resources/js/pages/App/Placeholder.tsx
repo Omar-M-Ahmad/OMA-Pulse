@@ -31,7 +31,7 @@ type Props = {
   kind: 'events' | 'alerts' | 'settings';
 };
 type Event = {
-  id: number;
+  id: number | string;
   event_name: string;
   severity: string;
   source: string;
@@ -40,6 +40,7 @@ type Event = {
   is_simulated: boolean;
   project_name?: string;
 };
+type Incident = { id: number; event_name: string; threshold: number; observed_count: number; triggered_at: string; acknowledged_at: string | null; project_name: string; rule_name: string };
 
 const environmentLabels: Record<string, string> = {
   production: 'إنتاج',
@@ -49,6 +50,9 @@ const environmentLabels: Record<string, string> = {
 
 export default function Placeholder({ auth, organization, isDemo, kind }: Props) {
   const [events, setEvents] = useState<Event[]>([]);
+  const [realEvents, setRealEvents] = useState<Event[]>([]);
+  const [realTotal, setRealTotal] = useState(0);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
   const [available, setAvailable] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
@@ -65,22 +69,34 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
   const [rotatedSecret, setRotatedSecret] = useState<{ projectName: string; secret: string } | null>(null);
 
   async function loadEvents() {
-    const response = await api<{ available: boolean; data: Event[] }>('/api/demo/events');
-    setAvailable(response.available);
-    setEvents(response.data);
+    const [liveResponse, demoResponse] = await Promise.all([
+      api<{ data: Event[]; meta: { total: number } }>('/api/events'),
+      api<{ available: boolean; data: Event[] }>('/api/demo/events'),
+    ]);
+    setRealEvents(liveResponse.data);
+    setRealTotal(liveResponse.meta.total);
+    setAvailable(demoResponse.available);
+    setEvents(demoResponse.data);
   }
 
   async function loadProjects() {
     const response = await api<{ data: Project[] }>('/api/projects');
     setProjects(response.data);
-    if (!selectedProject && response.data.length > 0) setSelectedProject(response.data[0].id);
+    const liveProjects = response.data.filter((project) => !project.is_demo);
+    setSelectedProject((current) => current && liveProjects.some((project) => project.id === current)
+      ? current
+      : liveProjects[0]?.id ?? null);
     const ruleGroups = await Promise.all(
-      response.data.map(async (project) => {
+      liveProjects.map(async (project) => {
         const result = await api<{ data: Rule[] }>(`/api/projects/${project.id}/alert-rules`);
         return result.data;
       }),
     );
     setRules(ruleGroups.flat());
+    if (kind === 'alerts') {
+      const result = await api<{ data: Incident[] }>('/api/alerts/incidents');
+      setIncidents(result.data);
+    }
   }
 
   async function refresh() {
@@ -147,6 +163,18 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
       setNotice('تم تحديث حالة قاعدة التنبيه.');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تعذر تحديث قاعدة التنبيه.');
+    }
+  }
+
+  async function acknowledgeIncident(incident: Incident) {
+    try {
+      await api(`/api/alerts/incidents/${incident.id}/acknowledge`, { method: 'POST', body: '{}' });
+      setIncidents((current) => current.map((item) => item.id === incident.id
+        ? { ...item, acknowledged_at: new Date().toISOString() }
+        : item));
+      setNotice('تم تأكيد استلام التنبيه.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر تأكيد التنبيه.');
     }
   }
 
@@ -239,10 +267,28 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
       {loading ? (
         <div className="empty-panel"><Activity size={28} /><h2>جارٍ تحميل البيانات</h2><p>يتم جلب البيانات المحفوظة لمساحة العمل.</p></div>
       ) : kind === 'events' ? (
-        available ? (
-          <>
-            <div className="demo-ribbon"><span><Activity size={15} /> وضع العرض التجريبي</span><small>جميع السجلات التالية محاكاة وموسومة بوضوح.</small></div>
-            <div className="demo-data-panel">
+        <>
+          <section className="demo-data-panel">
+            <div className="section-heading"><div><h2>الأحداث الحقيقية</h2><p>الأحداث الواردة من مفاتيح API الخاصة بمشاريعك.</p></div><span className="rule-status is-enabled">LIVE · {realTotal.toLocaleString('ar')}</span></div>
+            {realEvents.length === 0 ? (
+              <div className="empty-panel"><RadioTower size={30} /><h2>لم تصل أحداث حقيقية بعد</h2><p>أنشئ مشروعاً واستخدم مفتاح API لإرسال أول حدث.</p><Link href="/app/projects" className="text-link">إدارة المشاريع ومفاتيح API</Link></div>
+            ) : (
+              <div className="event-list">
+                {realEvents.map((event) => (
+                  <article className="event-row" key={event.id}>
+                    <span className={`severity-dot ${event.severity}`} />
+                    <div className="event-main"><b>{event.event_name}</b><small>{event.message}{event.project_name ? ' · ' + event.project_name : ''}</small></div>
+                    <span className="event-source">{event.source}</span>
+                    <time>{new Date(event.received_at || event.occurred_at).toLocaleString('ar')}</time>
+                    <span className="rule-status is-enabled">حقيقي</span>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+          {available && (
+            <section className="demo-data-panel">
+              <div className="section-heading"><div><h2>أحداث العرض التجريبي</h2><p>بيانات محاكاة منفصلة تماماً عن الأحداث الحقيقية.</p></div><span className="demo-tag">SIMULATED</span></div>
               <div className="event-list">
                 {events.map((event) => (
                   <article className="event-row" key={event.id}>
@@ -254,16 +300,14 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
                   </article>
                 ))}
               </div>
-            </div>
-          </>
-        ) : (
-          <div className="empty-panel"><Icon size={34} /><h2>لا توجد أحداث عرض</h2><p>لا توجد حالياً بيانات عرض تجريبية مرتبطة بمساحة العمل.</p></div>
-        )
+            </section>
+          )}
+        </>
       ) : kind === 'alerts' ? (
         <>
           <div className="demo-ribbon">
             <span><ShieldCheck size={15} /> {isDemo ? 'قواعد عرض تجريبية' : 'قواعد محفوظة'}</span>
-            <small>{isDemo ? 'هذه القواعد للعرض فقط ولا ترسل إشعارات فعلية.' : 'يتم حفظ القواعد في قاعدة البيانات. محرك التقييم والإشعارات لم يُفعّل بعد.'}</small>
+            <small>{isDemo ? 'هذه القواعد للعرض فقط ولا ترسل إشعارات فعلية.' : 'تُقيّم القواعد عند استقبال الأحداث الحقيقية، وتظهر الحوادث الناتجة هنا.'}</small>
           </div>
           {rules.length === 0 ? (
             <div className="empty-panel"><Bell size={34} /><h2>لا توجد قواعد تنبيه</h2><p>أنشئ أول قاعدة لتحديد اسم الحدث والحد العددي والفترة الزمنية.</p></div>
@@ -296,6 +340,23 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
               })}
             </div>
           )}
+          <section className="settings-section">
+            <div className="section-heading"><div><h2>التنبيهات الناتجة</h2><p>تُنشأ تلقائياً عندما يتجاوز الحدث الحد المحدد ضمن نافذة زمنية ثابتة.</p></div><span className="rule-status ${incidents.some((item) => !item.acknowledged_at) ? 'is-enabled' : 'is-disabled'}">{incidents.filter((item) => !item.acknowledged_at).length} مفتوح</span></div>
+            {incidents.length === 0 ? (
+              <div className="empty-panel"><Bell size={28} /><h2>لا توجد تنبيهات ناتجة بعد</h2><p>ستظهر الحوادث هنا فور تحقق إحدى قواعد التنبيه على الأحداث الحقيقية.</p></div>
+            ) : (
+              <div className="event-list">
+                {incidents.map((incident) => (
+                  <article className="event-row" key={incident.id}>
+                    <span className={`severity-dot ${incident.acknowledged_at ? 'info' : 'critical'}`} />
+                    <div className="event-main"><b>{incident.rule_name}</b><small>{incident.event_name} · {incident.project_name} · {incident.observed_count} / {incident.threshold}</small></div>
+                    <time>{new Date(incident.triggered_at).toLocaleString('ar')}</time>
+                    {incident.acknowledged_at ? <span className="rule-status is-disabled">تم الاستلام</span> : <button className="secondary-btn" onClick={() => void acknowledgeIncident(incident)}>تأكيد الاستلام</button>}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       ) : (
         <>
