@@ -14,7 +14,7 @@ COPY vite.config.ts tsconfig.json ./
 RUN npm run build
 
 FROM php:8.3-fpm-alpine AS application
-RUN apk add --no-cache icu-libs libpq libzip oniguruma libxml2 libcurl libgcc nginx su-exec \
+RUN apk add --no-cache ca-certificates icu-libs libpq libzip oniguruma libxml2 libcurl libgcc nginx su-exec \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libzip-dev oniguruma-dev \
     && docker-php-ext-install intl pdo_pgsql bcmath mbstring opcache \
     && apk del .build-deps
