@@ -500,4 +500,71 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }
+
+    #[tokio::test]
+    async fn postgres_pipeline_persists_events_and_deduplicates_alerts() {
+        let Ok(database_url) = env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&database_url)
+            .await
+            .unwrap();
+
+        for statement in [
+            "CREATE TEMP TABLE project_api_keys (id BIGINT PRIMARY KEY, last_used_at TIMESTAMPTZ, updated_at TIMESTAMPTZ)",
+            "CREATE TEMP TABLE events (id UUID PRIMARY KEY, organization_id BIGINT NOT NULL, project_id BIGINT NOT NULL, event_name TEXT NOT NULL, source TEXT NOT NULL, severity TEXT NOT NULL, occurred_at TIMESTAMPTZ NOT NULL, received_at TIMESTAMPTZ NOT NULL, attributes JSONB NOT NULL, idempotency_key VARCHAR(128), created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE(project_id, idempotency_key))",
+            "CREATE TEMP TABLE alert_rules (id BIGINT PRIMARY KEY, project_id BIGINT NOT NULL, event_name TEXT NOT NULL, threshold INTEGER NOT NULL, window_minutes INTEGER NOT NULL, enabled BOOLEAN NOT NULL)",
+            "CREATE TEMP TABLE alert_incidents (id BIGSERIAL PRIMARY KEY, organization_id BIGINT NOT NULL, project_id BIGINT NOT NULL, alert_rule_id BIGINT NOT NULL, event_name TEXT NOT NULL, threshold INTEGER NOT NULL, observed_count BIGINT NOT NULL, window_started_at TIMESTAMPTZ NOT NULL, triggered_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE(alert_rule_id, window_started_at))",
+            "INSERT INTO project_api_keys (id) VALUES (1)",
+            "INSERT INTO alert_rules (id, project_id, event_name, threshold, window_minutes, enabled) VALUES (1, 10, 'payment.failed', 2, 5, TRUE)",
+        ] {
+            sqlx::query(statement).execute(&pool).await.unwrap();
+        }
+
+        let input = EventInput {
+            event_name: "payment.failed".into(),
+            source: "checkout-api".into(),
+            occurred_at: Utc::now(),
+            attributes: serde_json::json!({"order_id": "order_1"}),
+            severity: "error".into(),
+        };
+
+        let first = persist_event(&pool, 1, 10, 20, &input, Some("payment-failure-1"))
+            .await
+            .unwrap();
+        assert!(!first.duplicate);
+        assert_eq!(first.triggered_alerts, 0);
+
+        let second = persist_event(&pool, 1, 10, 20, &input, None)
+            .await
+            .unwrap();
+        assert!(!second.duplicate);
+        assert_eq!(second.triggered_alerts, 1);
+
+        let duplicate = persist_event(&pool, 1, 10, 20, &input, Some("payment-failure-1"))
+            .await
+            .unwrap();
+        assert!(duplicate.duplicate);
+        assert_eq!(duplicate.event_id, first.event_id);
+        assert_eq!(duplicate.received_at, first.received_at);
+        assert_eq!(duplicate.triggered_alerts, 0);
+
+        let event_count: i64 = sqlx::query("SELECT COUNT(*)::BIGINT AS total FROM events")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+            .try_get("total")
+            .unwrap();
+        let incident_count: i64 = sqlx::query("SELECT COUNT(*)::BIGINT AS total FROM alert_incidents")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+            .try_get("total")
+            .unwrap();
+
+        assert_eq!(event_count, 2);
+        assert_eq!(incident_count, 1);
+    }
 }
