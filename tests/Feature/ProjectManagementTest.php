@@ -58,6 +58,38 @@ class ProjectManagementTest extends TestCase
         ]);
     }
 
+    public function test_project_owner_can_rename_project_and_change_environment(): void
+    {
+        $user = User::create([
+            'name' => 'Project Editor',
+            'email' => 'project-editor@example.com',
+            'password' => 'a-secure-password',
+        ]);
+        $organization = $user->organization()->create([
+            'name' => 'Editor Workspace',
+            'slug' => 'editor-workspace',
+        ]);
+        $project = $organization->projects()->create([
+            'name' => 'Old project name',
+            'environment' => 'development',
+        ]);
+
+        $this->actingAs($user)
+            ->patchJson('/api/projects/'.$project->id, [
+                'name' => 'Production Checkout',
+                'environment' => 'production',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Production Checkout')
+            ->assertJsonPath('data.environment', 'production');
+
+        $this->assertDatabaseHas('projects', [
+            'id' => $project->id,
+            'name' => 'Production Checkout',
+            'environment' => 'production',
+        ]);
+    }
+
     public function test_demo_project_alert_rules_cannot_be_used_as_live_rules(): void
     {
         $user = User::create([
