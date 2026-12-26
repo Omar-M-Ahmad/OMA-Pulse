@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{
-    postgres::{PgConnectOptions, PgPoolOptions},
+    postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
     PgPool, Row,
 };
 use std::{env, net::SocketAddr, str::FromStr, time::Duration};
@@ -20,6 +20,22 @@ use uuid::Uuid;
 #[derive(Clone)]
 struct AppState {
     database: PgPool,
+}
+
+fn remove_unsupported_channel_binding_parameter(database_url: &str) -> String {
+    let Some((base, query)) = database_url.split_once('?') else {
+        return database_url.to_owned();
+    };
+    let parameters = query
+        .split('&')
+        .filter(|parameter| !parameter.starts_with("channel_binding="))
+        .collect::<Vec<_>>();
+
+    if parameters.is_empty() {
+        base.to_owned()
+    } else {
+        format!("{base}?{}", parameters.join("&"))
+    }
 }
 
 fn empty_attributes() -> serde_json::Value {
@@ -74,9 +90,15 @@ async fn main() {
     let database_url = env::var("DB_URL")
         .or_else(|_| env::var("DATABASE_URL"))
         .expect("DB_URL or DATABASE_URL must be configured");
-    let options = PgConnectOptions::from_str(&database_url)
-        .expect("invalid PostgreSQL connection URL")
-        .statement_cache_capacity(0);
+    let normalized_database_url = remove_unsupported_channel_binding_parameter(&database_url);
+    let options = PgConnectOptions::from_str(&normalized_database_url)
+        .expect("invalid PostgreSQL connection URL");
+    let options = if database_url.contains(".neon.tech") {
+        options.ssl_mode(PgSslMode::VerifyFull)
+    } else {
+        options
+    }
+    .statement_cache_capacity(0);
     let database = PgPoolOptions::new()
         .max_connections(5)
         .acquire_timeout(Duration::from_secs(30))
@@ -491,6 +513,22 @@ mod tests {
         assert_eq!(bearer_token(&headers), Some("secret"));
         headers.insert(header::AUTHORIZATION, HeaderValue::from_static("Basic secret"));
         assert_eq!(bearer_token(&headers), None);
+    }
+
+    #[test]
+    fn removes_libpq_channel_binding_parameter_for_sqlx() {
+        assert_eq!(
+            remove_unsupported_channel_binding_parameter(
+                "postgresql://user:pass@host/db?sslmode=require&channel_binding=require",
+            ),
+            "postgresql://user:pass@host/db?sslmode=require",
+        );
+        assert_eq!(
+            remove_unsupported_channel_binding_parameter(
+                "postgresql://user:pass@host/db?channel_binding=require",
+            ),
+            "postgresql://user:pass@host/db",
+        );
     }
 
     #[test]
