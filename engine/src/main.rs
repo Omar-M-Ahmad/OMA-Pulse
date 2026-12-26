@@ -79,10 +79,8 @@ async fn main() {
         .statement_cache_capacity(0);
     let database = PgPoolOptions::new()
         .max_connections(5)
-        .acquire_timeout(Duration::from_secs(5))
-        .connect_with(options)
-        .await
-        .expect("could not connect to PostgreSQL");
+        .acquire_timeout(Duration::from_secs(30))
+        .connect_lazy_with(options);
 
     let state = AppState { database };
     let max_bytes = env::var("MAX_EVENT_BYTES")
@@ -297,18 +295,19 @@ async fn persist_event(
     .await?;
 
     let Some(_) = inserted else {
-        let existing_id: Uuid = sqlx::query(
-            "SELECT id FROM events WHERE project_id = $1 AND idempotency_key = $2",
+        let existing = sqlx::query(
+            "SELECT id, received_at FROM events WHERE project_id = $1 AND idempotency_key = $2",
         )
         .bind(project_id)
         .bind(idempotency_key)
         .fetch_one(&mut *transaction)
-        .await?
-        .try_get("id")?;
+        .await?;
+        let existing_id: Uuid = existing.try_get("id")?;
+        let existing_received_at: DateTime<Utc> = existing.try_get("received_at")?;
         transaction.commit().await?;
         return Ok(PersistedEvent {
             event_id: existing_id,
-            received_at,
+            received_at: existing_received_at,
             duplicate: true,
             triggered_alerts: 0,
         });
