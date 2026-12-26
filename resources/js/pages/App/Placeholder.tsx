@@ -247,7 +247,6 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
     alerts: { title: 'التنبيهات', description: 'قواعد التنبيه المحفوظة في مشاريع مساحة العمل.', icon: Bell },
     settings: { title: 'الإعدادات', description: 'بيانات الحساب ومساحة العمل ومعلومات الربط.', icon: Settings },
   }[kind];
-  const Icon = config.icon;
 
   return (
     <AppLayout title={config.title} user={kind === 'settings' ? { ...auth.user, ...profile } : auth.user} organization={kind === 'settings' && organization ? { ...organization, name: workspaceName } : organization} isDemo={isDemo}>
