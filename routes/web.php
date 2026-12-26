@@ -42,7 +42,6 @@ Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(functi
     Route::post('/ingest/v1/events', [IngestController::class, 'store'])
         ->withoutMiddleware([
             \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
-            \Illuminate\Session\Middleware\StartSession::class,
         ])
         ->middleware('throttle:120,1');
     Route::middleware('guest')->group(function (): void {
