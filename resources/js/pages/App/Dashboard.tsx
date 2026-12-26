@@ -18,12 +18,13 @@ export default function Dashboard({ auth, organization, isDemo }: Props) {
 
   async function load() {
     try {
-      const [liveResult, demoResult] = await Promise.all([
-        api<Overview>('/api/overview'),
-        api<DemoOverview>('/api/demo/overview'),
-      ]);
+      const liveResult = await api<Overview>('/api/overview');
       setOverview(liveResult);
-      setDemo(demoResult);
+      try {
+        setDemo(await api<DemoOverview>('/api/demo/overview'));
+      } catch {
+        setDemo(null);
+      }
       setError('');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تعذر تحميل بيانات لوحة التحكم.');
