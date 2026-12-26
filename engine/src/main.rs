@@ -277,7 +277,7 @@ async fn persist_event(
              occurred_at, received_at, attributes, idempotency_key, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $8, $8)
          ON CONFLICT (project_id, idempotency_key) DO NOTHING
-         RETURNING id",
+         RETURNING id, received_at",
     )
     .bind(event_id)
     .bind(organization_id)
@@ -292,7 +292,7 @@ async fn persist_event(
     .fetch_optional(&mut *transaction)
     .await?;
 
-    let Some(_) = inserted else {
+    let Some(inserted) = inserted else {
         let existing = sqlx::query(
             "SELECT id, received_at FROM events WHERE project_id = $1 AND idempotency_key = $2",
         )
@@ -310,6 +310,7 @@ async fn persist_event(
             triggered_alerts: 0,
         });
     };
+    let received_at: DateTime<Utc> = inserted.try_get("received_at")?;
 
     sqlx::query("UPDATE project_api_keys SET last_used_at = $1, updated_at = $1 WHERE id = $2")
         .bind(received_at)
