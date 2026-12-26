@@ -37,7 +37,9 @@ Route::middleware('auth')->prefix('app')->group(function (): void {
 });
 
 Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(function (): void {
-    Route::post('/ingest/v1/events', [IngestController::class, 'store'])->middleware('throttle:120,1');
+    Route::post('/ingest/v1/events', [IngestController::class, 'store'])
+        ->withoutMiddleware(\\Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken::class)
+        ->middleware('throttle:120,1');
     Route::middleware('guest')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
