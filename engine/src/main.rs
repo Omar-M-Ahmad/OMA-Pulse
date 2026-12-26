@@ -208,7 +208,7 @@ async fn ingest_event(
         )
             .into_response(),
         Err(error) => {
-            error!(%error, project_id, "event persistence or alert evaluation failed");
+            error!(%error, project_id = credential.project_id, "event persistence or alert evaluation failed");
             api_error(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "persistence_failed",
