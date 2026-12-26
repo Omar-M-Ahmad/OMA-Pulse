@@ -6,4 +6,5 @@ class AlertRule extends Model {
     protected $fillable = ['project_id', 'name', 'event_name', 'threshold', 'window_minutes', 'enabled'];
     protected function casts(): array { return ['enabled' => 'boolean']; }
     public function project(): BelongsTo { return $this->belongsTo(Project::class); }
+    public function incidents(): \Illuminate\Database\Eloquent\Relations\HasMany { return $this->hasMany(AlertIncident::class); }
 }
