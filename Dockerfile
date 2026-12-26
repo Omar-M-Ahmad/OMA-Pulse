@@ -29,6 +29,7 @@ COPY --from=engine /engine/target/release/oma-pulse-engine /usr/local/bin/oma-pu
 COPY infrastructure/nginx/default.conf /etc/nginx/http.d/default.conf
 COPY infrastructure/php/www.conf /usr/local/etc/php-fpm.d/www.conf
 COPY infrastructure/php/opcache.ini /usr/local/etc/php/conf.d/99-opcache.ini
+RUN nginx -t && php-fpm -t
 EXPOSE 10000
 CMD set -e; \
     if [ -z "${APP_KEY:-}" ] && [ -n "${APP_KEY_B64:-}" ]; then export APP_KEY="base64:${APP_KEY_B64}"; fi; \
