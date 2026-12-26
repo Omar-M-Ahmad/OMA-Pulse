@@ -15,7 +15,7 @@ RUN npm run build
 FROM php:8.3-cli-alpine AS application
 RUN apk add --no-cache icu-libs libpq libzip oniguruma libxml2 libcurl nginx su-exec \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev libzip-dev oniguruma-dev libxml2-dev curl-dev \
-    && docker-php-ext-install intl pdo_pgsql bcmath mbstring opcache dom xml curl \
+    && docker-php-ext-install intl pdo_pgsql bcmath mbstring opcache \
     && apk del .build-deps
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
