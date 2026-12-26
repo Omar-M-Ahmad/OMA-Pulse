@@ -167,22 +167,8 @@ async fn ingest_event(
         None => None,
     };
 
-    let key_hash = hash_api_key(token);
-    let credentials = sqlx::query(
-        "SELECT keys.id AS key_id, projects.id AS project_id, projects.organization_id
-         FROM project_api_keys AS keys
-         INNER JOIN projects ON projects.id = keys.project_id
-         WHERE keys.key_hash = $1
-           AND keys.revoked_at IS NULL
-           AND projects.is_demo IS FALSE
-         LIMIT 1",
-    )
-    .bind(key_hash)
-    .fetch_optional(&state.database)
-    .await;
-
-    let credential = match credentials {
-        Ok(Some(row)) => row,
+    let credential = match lookup_project_credentials(&state.database, token).await {
+        Ok(Some(credential)) => credential,
         Ok(None) => {
             return api_error(
                 StatusCode::UNAUTHORIZED,
@@ -200,33 +186,11 @@ async fn ingest_event(
         }
     };
 
-    let key_id: i64 = match credential.try_get("key_id") {
-        Ok(value) => value,
-        Err(error) => {
-            error!(%error, "invalid key record");
-            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", "حدث خطأ داخلي.");
-        }
-    };
-    let project_id: i64 = match credential.try_get("project_id") {
-        Ok(value) => value,
-        Err(error) => {
-            error!(%error, "invalid project record");
-            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", "حدث خطأ داخلي.");
-        }
-    };
-    let organization_id: i64 = match credential.try_get("organization_id") {
-        Ok(value) => value,
-        Err(error) => {
-            error!(%error, "invalid organization record");
-            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", "حدث خطأ داخلي.");
-        }
-    };
-
     match persist_event(
         &state.database,
-        key_id,
-        project_id,
-        organization_id,
+        credential.key_id,
+        credential.project_id,
+        credential.organization_id,
         &input,
         idempotency_key.as_deref(),
     )
@@ -252,6 +216,40 @@ async fn ingest_event(
             )
         }
     }
+}
+
+struct ProjectCredentials {
+    key_id: i64,
+    project_id: i64,
+    organization_id: i64,
+}
+
+async fn lookup_project_credentials(
+    pool: &PgPool,
+    token: &str,
+) -> Result<Option<ProjectCredentials>, sqlx::Error> {
+    let row = sqlx::query(
+        "SELECT keys.id AS key_id, projects.id AS project_id, projects.organization_id
+         FROM project_api_keys AS keys
+         INNER JOIN projects ON projects.id = keys.project_id
+         WHERE keys.key_hash = $1
+           AND keys.revoked_at IS NULL
+           AND projects.is_demo IS FALSE
+         LIMIT 1",
+    )
+    .bind(hash_api_key(token))
+    .fetch_optional(pool)
+    .await?;
+
+    let Some(row) = row else {
+        return Ok(None);
+    };
+
+    Ok(Some(ProjectCredentials {
+        key_id: row.try_get("key_id")?,
+        project_id: row.try_get("project_id")?,
+        organization_id: row.try_get("organization_id")?,
+    }))
 }
 
 struct PersistedEvent {
@@ -513,15 +511,25 @@ mod tests {
             .unwrap();
 
         for statement in [
-            "CREATE TEMP TABLE project_api_keys (id BIGINT PRIMARY KEY, last_used_at TIMESTAMPTZ, updated_at TIMESTAMPTZ)",
+            "CREATE TEMP TABLE projects (id BIGINT PRIMARY KEY, organization_id BIGINT NOT NULL, is_demo BOOLEAN NOT NULL)",
+            "CREATE TEMP TABLE project_api_keys (id BIGINT PRIMARY KEY, project_id BIGINT NOT NULL, key_hash VARCHAR(64) NOT NULL, revoked_at TIMESTAMPTZ, last_used_at TIMESTAMPTZ, updated_at TIMESTAMPTZ)",
             "CREATE TEMP TABLE events (id UUID PRIMARY KEY, organization_id BIGINT NOT NULL, project_id BIGINT NOT NULL, event_name TEXT NOT NULL, source TEXT NOT NULL, severity TEXT NOT NULL, occurred_at TIMESTAMPTZ NOT NULL, received_at TIMESTAMPTZ NOT NULL, attributes JSONB NOT NULL, idempotency_key VARCHAR(128), created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE(project_id, idempotency_key))",
             "CREATE TEMP TABLE alert_rules (id BIGINT PRIMARY KEY, project_id BIGINT NOT NULL, event_name TEXT NOT NULL, threshold INTEGER NOT NULL, window_minutes INTEGER NOT NULL, enabled BOOLEAN NOT NULL)",
             "CREATE TEMP TABLE alert_incidents (id BIGSERIAL PRIMARY KEY, organization_id BIGINT NOT NULL, project_id BIGINT NOT NULL, alert_rule_id BIGINT NOT NULL, event_name TEXT NOT NULL, threshold INTEGER NOT NULL, observed_count BIGINT NOT NULL, window_started_at TIMESTAMPTZ NOT NULL, triggered_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE(alert_rule_id, window_started_at))",
-            "INSERT INTO project_api_keys (id) VALUES (1)",
+            "INSERT INTO projects (id, organization_id, is_demo) VALUES (10, 20, FALSE), (11, 20, TRUE)",
+            "INSERT INTO project_api_keys (id, project_id, key_hash) VALUES (1, 10, '2bb80d537b1da3e38bd30361aa855686bde0baac4c7b1e5c4f3c7e7e6e5e8f6e'), (2, 10, 'revoked-hash'), (3, 11, 'demo-hash')",
+            "UPDATE project_api_keys SET revoked_at = NOW() WHERE id = 2",
             "INSERT INTO alert_rules (id, project_id, event_name, threshold, window_minutes, enabled) VALUES (1, 10, 'payment.failed', 2, 5, TRUE)",
         ] {
             sqlx::query(statement).execute(&pool).await.unwrap();
         }
+
+        let active = lookup_project_credentials(&pool, "secret").await.unwrap().unwrap();
+        assert_eq!(active.key_id, 1);
+        assert_eq!(active.project_id, 10);
+        assert_eq!(active.organization_id, 20);
+        assert!(lookup_project_credentials(&pool, "revoked").await.unwrap().is_none());
+        assert!(lookup_project_credentials(&pool, "demo").await.unwrap().is_none());
 
         let input = EventInput {
             event_name: "payment.failed".into(),
