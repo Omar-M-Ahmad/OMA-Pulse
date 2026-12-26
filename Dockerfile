@@ -36,4 +36,6 @@ CMD set -e; \
     if [ -n "${DB_URL:-}" ]; then php artisan migrate --force; php artisan db:seed --class=DemoAccountSeeder --force; fi; \
     su-exec www-data env ENGINE_HOST=127.0.0.1 ENGINE_PORT=8081 /usr/local/bin/oma-pulse-engine & \
     php-fpm -F & \
+    sleep 1; \
+    attempt=0; until wget -q -O /dev/null http://127.0.0.1:8081/healthz; do attempt=$((attempt + 1)); if [ "$attempt" -ge 20 ]; then echo "Rust ingestion engine failed to start" >&2; exit 1; fi; sleep 1; done; \
     exec nginx -g 'daemon off;'
