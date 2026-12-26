@@ -99,8 +99,8 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
     }
   }
 
-  async function refresh() {
-    setLoading(true);
+  async function refresh(silent = false) {
+    if (!silent) setLoading(true);
     setError('');
     try {
       if (kind === 'events') await loadEvents();
@@ -108,12 +108,14 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تعذر تحميل بيانات الصفحة.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
     void refresh();
+    const interval = window.setInterval(() => void refresh(true), 15000);
+    return () => window.clearInterval(interval);
   }, [kind]);
 
   async function createRule(event: FormEvent) {
@@ -240,7 +242,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
   }
 
   const config = {
-    events: { title: 'الأحداث', description: 'سجل الأحداث المسجلة ضمن بيئة العرض التجريبية.', icon: RadioTower },
+    events: { title: 'الأحداث', description: 'سجل الأحداث الحقيقية وبيانات المحاكاة في مسارين منفصلين.', icon: RadioTower },
     alerts: { title: 'التنبيهات', description: 'قواعد التنبيه المحفوظة في مشاريع مساحة العمل.', icon: Bell },
     settings: { title: 'الإعدادات', description: 'بيانات الحساب ومساحة العمل ومعلومات الربط.', icon: Settings },
   }[kind];
@@ -255,7 +257,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
           <p>{config.description}</p>
         </div>
         {kind === 'alerts' && !isDemo && (
-          <button className="primary-btn" onClick={() => { setEditingRuleId(null); setForm({ name: '', event_name: '', threshold: '5', window_minutes: '10' }); setShowForm(true); }} disabled={projects.length === 0}>
+          <button className="primary-btn" onClick={() => { setEditingRuleId(null); setForm({ name: '', event_name: '', threshold: '5', window_minutes: '10' }); setShowForm(true); }} disabled={!projects.some((project) => !project.is_demo)}>
             <Plus size={17} /> قاعدة تنبيه جديدة
           </button>
         )}
@@ -307,7 +309,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
         <>
           <div className="demo-ribbon">
             <span><ShieldCheck size={15} /> {isDemo ? 'قواعد عرض تجريبية' : 'قواعد محفوظة'}</span>
-            <small>{isDemo ? 'هذه القواعد للعرض فقط ولا ترسل إشعارات فعلية.' : 'تُقيّم القواعد عند استقبال الأحداث الحقيقية، وتظهر الحوادث الناتجة هنا.'}</small>
+            <small>{isDemo ? 'هذا الحساب للعرض فقط؛ قواعده توضيحية ولا تستقبل أحداثاً فعلية.' : 'تُقيّم القواعد عند استقبال الأحداث الحقيقية، وتظهر الحوادث الناتجة هنا.'}</small>
           </div>
           {rules.length === 0 ? (
             <div className="empty-panel"><Bell size={34} /><h2>لا توجد قواعد تنبيه</h2><p>أنشئ أول قاعدة لتحديد اسم الحدث والحد العددي والفترة الزمنية.</p></div>
@@ -397,7 +399,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
                         </div>
                       ))}
                       {(!project.api_keys || project.api_keys.length === 0) && <small>لا يوجد مفتاح API نشط.</small>}
-                      {!isDemo && <button className="secondary-btn key-rotate-btn" type="button" onClick={() => void rotateProjectKey(project)}><ShieldCheck size={14} /> تدوير مفتاح API</button>}
+                      {!isDemo && !project.is_demo && <button className="secondary-btn key-rotate-btn" type="button" onClick={() => void rotateProjectKey(project)}><ShieldCheck size={14} /> تدوير مفتاح API</button>}
                     </div>
                   </article>
                 ))}
@@ -427,7 +429,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
           <section className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="rule-form-title" onClick={(event) => event.stopPropagation()}>
             <div className="dialog-heading"><h2 id="rule-form-title">{editingRuleId ? 'تعديل قاعدة التنبيه' : 'إنشاء قاعدة تنبيه'}</h2><button onClick={() => setShowForm(false)} aria-label="إغلاق"><X /></button></div>
             <form className="auth-form" onSubmit={createRule}>
-              <label>المشروع<select required value={selectedProject ?? ''} onChange={(event) => setSelectedProject(Number(event.target.value))}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
+              <label>المشروع<select required value={selectedProject ?? ''} onChange={(event) => setSelectedProject(Number(event.target.value))}>{projects.filter((project) => !project.is_demo).map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
               <label>اسم القاعدة<input required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="مثال: ارتفاع أخطاء الدفع" /></label>
               <label>اسم الحدث<input required maxLength={160} value={form.event_name} onChange={(event) => setForm({ ...form, event_name: event.target.value })} placeholder="payment.failed" dir="ltr" /></label>
               <div className="form-two-columns">
