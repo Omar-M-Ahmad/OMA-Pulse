@@ -58,6 +58,35 @@ class ProjectManagementTest extends TestCase
         ]);
     }
 
+    public function test_demo_project_alert_rules_cannot_be_used_as_live_rules(): void
+    {
+        $user = User::create([
+            'name' => 'Demo Project Owner',
+            'email' => 'demo-project@example.com',
+            'password' => 'a-secure-password',
+        ]);
+        $organization = $user->organization()->create([
+            'name' => 'Demo Workspace',
+            'slug' => 'demo-workspace',
+        ]);
+        $project = $organization->projects()->create([
+            'name' => 'Simulated project',
+            'environment' => 'staging',
+            'is_demo' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->postJson('/api/projects/'.$project->id.'/alert-rules', [
+                'name' => 'Payment errors',
+                'event_name' => 'payment.failed',
+                'threshold' => 2,
+                'window_minutes' => 5,
+            ])
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('alert_rules', ['project_id' => $project->id]);
+    }
+
     public function test_project_owner_can_delete_a_project_and_its_dependent_records(): void
     {
         $user = User::create([
