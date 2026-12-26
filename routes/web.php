@@ -37,6 +37,7 @@ Route::middleware('auth')->prefix('app')->group(function (): void {
 });
 
 Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(function (): void {
+    Route::post('/ingest/v1/events', [IngestController::class, 'store'])->middleware('throttle:120,1');
     Route::middleware('guest')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -44,6 +45,10 @@ Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(functi
     Route::middleware(['auth', EnsureDemoAccountReadOnly::class])->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
+        Route::get('/overview', [TelemetryController::class, 'overview']);
+        Route::get('/events', [TelemetryController::class, 'events']);
+        Route::get('/alerts/incidents', [TelemetryController::class, 'incidents']);
+        Route::post('/alerts/incidents/{incident}/acknowledge', [TelemetryController::class, 'acknowledge']);
         Route::patch('/settings/profile', [SettingsController::class, 'updateProfile']);
         Route::patch('/settings/organization', [SettingsController::class, 'updateOrganization']);
         Route::get('/projects', [ProjectController::class, 'index']);
