@@ -1,61 +1,59 @@
 # النشر على Render
 
-## معاينة مجانية مرتبطة بالمستودع
-
-يتضمن المستودع ملف \`render.yaml\` لتعريف خدمة ويب واحدة بخطة Free.
+## الخدمة الحالية
 
 - Repository: https://github.com/Omar-M-Ahmad/OMA-Pulse
-- Branch: \`main\` فقط.
-- Runtime: Docker.
-- Dockerfile: \`./Dockerfile\`.
-- Plan: \`free\`.
-- Region: \`frankfurt\`.
-- Health check: \`/up\`.
-- النشر التلقائي: عند كل commit على \`main\`.
-- لا تُنشأ قاعدة بيانات أو خدمة Redis أو ClickHouse على Render.
+- Branch: `main` فقط.
+- خدمة واحدة Docker على Render Free في Frankfurt.
+- Health check: `/up`.
+- النشر التلقائي عند كل commit على `main`.
+- Dockerfile يبني Laravel وواجهة React ومحرك Rust، ثم يشغل Laravel على المنفذ العام ومحرك Rust على `127.0.0.1:8081` داخل الحاوية نفسها.
+- لا تُنشأ خدمة Render إضافية أو قاعدة بيانات مدفوعة.
 
-## قاعدة البيانات الدائمة
+## متغيرات البيئة
 
-تستخدم المعاينة PostgreSQL على Neon Free في منطقة Frankfurt (AWS eu-central-1). متغير \`DB_URL\` سرّ لا يُحفظ في Git؛ يضاف مباشرة إلى Environment في Render. لا تستخدم \`DATABASE_URL\` هنا لأن إعداد Laravel في هذا المستودع يقرأ \`DB_URL\`.
+- `APP_KEY_B64`: مولّد بواسطة Render.
+- `APP_ENV=production` و`APP_DEBUG=false`.
+- `DB_CONNECTION=pgsql`.
+- `DB_URL`: pooled Neon connection string مع SSL؛ سر لا يُحفظ في Git.
+- `SESSION_DRIVER=database`.
+- `PULSE_CONTROL_PLANE_ENABLED=true`.
+- `PULSE_ENGINE_URL=http://127.0.0.1:8081`.
+- `RUST_LOG=info`.
+- `MAX_EVENT_BYTES=65536`.
 
-المتغيرات المطلوبة:
-- \`DB_CONNECTION=pgsql\`
-- \`DB_URL\`: pooled Neon connection string مع SSL.
-- \`SESSION_DRIVER=database\`
-- \`PULSE_CONTROL_PLANE_ENABLED=true\`
+Docker entrypoint ينفذ migrations وDemoAccountSeeder قبل تشغيل Rust وLaravel. محرك Rust يستخدم نفس DB_URL ويعطل statement cache للتوافق مع Neon PgBouncer.
 
-ينفّذ Docker entrypoint \`php artisan migrate --force\` قبل تشغيل خادم Laravel. إذا فشل الاتصال أو الترحيل فلن يبدأ الخادم، ويظل health check فاشلاً بدلاً من تقديم حالة نجاح كاذبة. ترحيل sessions يجعل جلسات المصادقة مستقلة عن نظام ملفات Render المؤقت.
+## مخزن الأحداث
 
-## حدود Neon Free
+PostgreSQL على Neon Free هو مخزن الأحداث الفعلي في هذه النسخة. لم يتم إنشاء ClickHouse أو Redis مستضافين، ولم تتم إضافة أي موارد مدفوعة. ClickHouse يبقى خياراً محلياً/مستقبلياً عند الحاجة إلى تحليلات كثيفة وبعد قياس الاستهلاك.
 
-- 100 CU-hours لكل مشروع شهرياً.
-- 1 GB PostgreSQL لكل مشروع.
-- 5 GB نقل بيانات عام لكل مشروع شهرياً.
-- Compute يتوقف تلقائياً بعد 5 دقائق من عدم النشاط.
-- عند بلوغ حدود الاستخدام قد يتوقف compute حتى بداية دورة الاستخدام التالية.
+## حدود الخطة المجانية
 
-هذه الحدود مناسبة لتجربة صغيرة وليست ضماناً لتوفر إنتاجي أو حركة تجارية كبيرة. راقب الاستهلاك ولا تفعّل خطة مدفوعة دون موافقة صريحة.
+- Render Free يوقف الخدمة بعد 15 دقيقة من عدم النشاط؛ قد يتأخر أول طلب.
+- نظام ملفات Render مؤقت.
+- Neon Free له حدود compute/storage/network وقد يتوقف compute تلقائياً عند الخمول.
+- هذه البنية للمعاينة والاختبارات المبكرة، وليست ضمان توافر أو سعة تجارية.
 
-## حدود Render Free
+## المسارات
 
-- تتوقف خدمة الويب بعد 15 دقيقة من عدم النشاط، وقد يتأخر أول طلب عند الاستيقاظ.
-- نظام الملفات مؤقت؛ لا تخزن بيانات دائمة أو ملفات مستخدمين عليه.
-- هذه المعاينة ليست بيئة إنتاج لخدمة حساسة أو عالية التوفر.
+- الصفحة العامة: `/`.
+- تسجيل الدخول: `/login`.
+- التطبيق: `/app`.
+- المشاريع: `/app/projects`.
+- الأحداث: `/app/events`.
+- التنبيهات: `/app/alerts`.
+- إعدادات: `/app/settings`.
+- استقبال الأحداث: `POST /api/ingest/v1/events`.
 
-## ما الذي تعرضه المعاينة؟
+## التحقق بعد النشر
 
-- الصفحة التعريفية: \`/\`.
-- لوحة المراقبة التجريبية المحلية: \`/demo\`.
-- لوحة \`/demo\` تستخدم localStorage، وبيانات مساحة العمل المسجلة في \`/app\` مستقلة عنها.
+1. تحقق من `/up`.
+2. سجل الدخول بحساب غير تجريبي.
+3. أنشئ مشروعاً واحفظ API key.
+4. أرسل حدثاً عبر endpoint باستخدام Bearer key.
+5. تحقق من ظهوره في `/app/events` وعدادات `/app`.
+6. أنشئ قاعدة تنبيه لاسم الحدث نفسه وحدد threshold=1.
+7. أرسل حدثاً جديداً بعد إنشاء القاعدة، ثم تحقق من ظهور incident في `/app/alerts`.
 
-## خدمات لم تُنشر بعد
-
-| الخدمة | دورها | الحالة |
-|---|---|---|
-| Laravel + Inertia + React | التطبيق والواجهة | منشور |
-| Neon PostgreSQL | الحسابات والمشاريع والجلسات | مفعّل |
-| Rust Engine | استقبال الأحداث | محرك أولي؛ غير مربوط بمفاتيح المشاريع |
-| Redis | التنسيق والتخزين المؤقت | غير منشور |
-| ClickHouse | تخزين الأحداث والتحليلات | مخطط محلي؛ لا توجد خدمة مستضافة |
-
-قبل وصف استقبال الأحداث بأنه جاهز، يجب ربط Rust بمفاتيح المشاريع والتحقق منها، وتخزين الأحداث في مخزن دائم، وتنفيذ تقييم قواعد التنبيه والإشعارات.
+لا تختبر ingestion باستخدام حساب العرض؛ مشاريع المحاكاة ومفاتيحها غير صالحة لاستقبال الأحداث الحقيقية.
