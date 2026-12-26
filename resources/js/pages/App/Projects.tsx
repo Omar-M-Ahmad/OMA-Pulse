@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Boxes, Check, Copy, KeyRound, Plus, X } from 'lucide-react';
+import { Boxes, Check, Copy, KeyRound, Plus, Trash2, X } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
 import { copyText } from '../../lib/clipboard';
@@ -23,7 +23,7 @@ export default function Projects({ auth, organization, isDemo }: Props) {
   const [secret, setSecret] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);\n  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   async function load() {
     try {
@@ -56,6 +56,22 @@ export default function Projects({ auth, organization, isDemo }: Props) {
     }
   }
 
+  async function deleteProject(project: Project) {
+    if (project.is_demo) return;
+    if (!window.confirm(`سيتم حذف مشروع "${project.name}" ومفاتيحه وقواعد التنبيه المرتبطة به. هل تريد المتابعة؟`)) return;
+    setDeletingId(project.id);
+    setError('');
+    try {
+      await api(`/api/projects/${project.id}`, { method: 'DELETE' });
+      setItems((current) => current.filter((item) => item.id !== project.id));
+      setNotice('تم حذف المشروع والموارد المرتبطة به.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'تعذر حذف المشروع.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   async function copySecret() {
     const copied = await copyText(secret);
     setNotice(copied ? 'تم نسخ مفتاح API. احفظه في مدير أسرار آمن.' : 'تعذر نسخ المفتاح؛ حدّد النص وانسخه يدوياً.');
@@ -78,7 +94,10 @@ export default function Projects({ auth, organization, isDemo }: Props) {
               <div className="project-card-top"><span className="project-icon"><Boxes /></span><span className={`environment-tag ${project.is_demo ? 'demo-project-tag' : ''}`}>{project.is_demo ? 'تجريبي · ' : ''}{project.environment === 'production' ? 'إنتاج' : project.environment === 'staging' ? 'اختبار' : 'تطوير'}</span></div>
               <h2>{project.name}</h2><p>أُنشئ في {new Date(project.created_at).toLocaleDateString('ar')}</p>
               <div className="key-preview"><KeyRound size={15} /><code>{project.api_keys?.[0]?.key_prefix || 'لا يوجد مفتاح نشط'}••••••</code></div>
-              <p className="project-footnote">{project.alert_rules_count ?? 0} قواعد تنبيه</p>
+              <div className="project-card-actions">
+                <p className="project-footnote">{project.alert_rules_count ?? 0} قواعد تنبيه</p>
+                {!isDemo && !project.is_demo && <button className="icon-action danger" type="button" disabled={deletingId === project.id} onClick={() => void deleteProject(project)} aria-label={`حذف ${project.name}`} title="حذف المشروع"><Trash2 size={16} /></button>}
+              </div>
             </article>
           ))}
         </div>
