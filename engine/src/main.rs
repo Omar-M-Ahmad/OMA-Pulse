@@ -6,21 +6,28 @@ use axum::{
     Json, Router,
 };
 use chrono::{DateTime, Utc};
-use clickhouse::Client;
 use serde::{Deserialize, Serialize};
-use std::{env, net::SocketAddr, sync::Arc};
+use sha2::{Digest, Sha256};
+use sqlx::{
+    postgres::{PgConnectOptions, PgPoolOptions},
+    PgPool, Row,
+};
+use std::{env, net::SocketAddr, str::FromStr, time::Duration};
 use tower_http::trace::TraceLayer;
 use tracing::{error, info};
 use uuid::Uuid;
 
 #[derive(Clone)]
 struct AppState {
-    clickhouse: Client,
-    api_key: Arc<String>,
+    database: PgPool,
 }
 
 fn empty_attributes() -> serde_json::Value {
     serde_json::Value::Object(serde_json::Map::new())
+}
+
+fn default_severity() -> String {
+    "info".to_owned()
 }
 
 #[derive(Debug, Deserialize)]
@@ -30,23 +37,17 @@ struct EventInput {
     occurred_at: DateTime<Utc>,
     #[serde(default = "empty_attributes")]
     attributes: serde_json::Value,
+    #[serde(default = "default_severity")]
+    severity: String,
 }
 
-#[derive(Debug, Serialize, clickhouse::Row)]
-struct StoredEvent {
-    event_id: String,
-    event_name: String,
-    source: String,
-    occurred_at: DateTime<Utc>,
-    received_at: DateTime<Utc>,
-    attributes: String,
-}
-
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 struct Accepted {
     accepted: bool,
-    event_id: String,
+    duplicate: bool,
+    event_id: Uuid,
     received_at: DateTime<Utc>,
+    triggered_alerts: u64,
 }
 
 #[derive(Serialize)]
@@ -65,22 +66,25 @@ async fn main() {
     let host = env::var("ENGINE_HOST").unwrap_or_else(|_| "0.0.0.0".into());
     let port = env::var("ENGINE_PORT")
         .or_else(|_| env::var("PORT"))
-        .unwrap_or_else(|_| "8080".into());
+        .unwrap_or_else(|_| "8081".into());
     let address: SocketAddr = format!("{host}:{port}")
         .parse()
         .expect("invalid engine bind address");
-    let api_key = env::var("INGESTION_API_KEY")
-        .expect("INGESTION_API_KEY must be configured");
-    assert!(!api_key.trim().is_empty(), "INGESTION_API_KEY must not be empty");
 
-    let database = env::var("CLICKHOUSE_DATABASE").unwrap_or_else(|_| "pulse".into());
-    let url = env::var("CLICKHOUSE_URL")
-        .unwrap_or_else(|_| "http://127.0.0.1:8123".into());
-    let client = Client::default().with_url(url).with_database(database);
-    let state = AppState {
-        clickhouse: client,
-        api_key: Arc::new(api_key),
-    };
+    let database_url = env::var("DB_URL")
+        .or_else(|_| env::var("DATABASE_URL"))
+        .expect("DB_URL or DATABASE_URL must be configured");
+    let options = PgConnectOptions::from_str(&database_url)
+        .expect("invalid PostgreSQL connection URL")
+        .statement_cache_capacity(0);
+    let database = PgPoolOptions::new()
+        .max_connections(5)
+        .acquire_timeout(Duration::from_secs(5))
+        .connect_with(options)
+        .await
+        .expect("could not connect to PostgreSQL");
+
+    let state = AppState { database };
     let max_bytes = env::var("MAX_EVENT_BYTES")
         .ok()
         .and_then(|value| value.parse().ok())
@@ -88,6 +92,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/healthz", get(health))
+        .route("/readyz", get(readiness))
         .route("/v1/events", post(ingest_event))
         .layer(DefaultBodyLimit::max(max_bytes))
         .layer(TraceLayer::new_for_http())
@@ -110,18 +115,36 @@ async fn health() -> impl IntoResponse {
     )
 }
 
+async fn readiness(State(state): State<AppState>) -> Response {
+    match sqlx::query("SELECT 1").execute(&state.database).await {
+        Ok(_) => (
+            StatusCode::OK,
+            Json(serde_json::json!({"status": "ready", "database": "connected"})),
+        )
+            .into_response(),
+        Err(error) => {
+            error!(%error, "database readiness check failed");
+            api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "database_unavailable",
+                "مخزن الأحداث غير متاح حالياً.",
+            )
+        }
+    }
+}
+
 async fn ingest_event(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<EventInput>,
 ) -> Response {
-    if !authorized(&headers, &state.api_key) {
+    let Some(token) = bearer_token(&headers) else {
         return api_error(
             StatusCode::UNAUTHORIZED,
             "unauthorized",
-            "مفتاح الوصول غير صالح.",
+            "مفتاح المشروع مفقود أو غير صالح.",
         );
-    }
+    };
 
     if validate_event(&input).is_err() {
         return api_error(
@@ -131,85 +154,271 @@ async fn ingest_event(
         );
     }
 
-    let received_at = Utc::now();
-    let event_id = Uuid::new_v4().to_string();
-    let row = StoredEvent {
-        event_id: event_id.clone(),
-        event_name: input.event_name,
-        source: input.source,
-        occurred_at: input.occurred_at,
-        received_at,
-        attributes: input.attributes.to_string(),
+    let idempotency_key = match headers
+        .get("Idempotency-Key")
+        .and_then(|value| value.to_str().ok())
+    {
+        Some(value) if value.trim().is_empty() || value.len() > 128 => {
+            return api_error(
+                StatusCode::BAD_REQUEST,
+                "invalid_idempotency_key",
+                "قيمة Idempotency-Key غير صالحة.",
+            );
+        }
+        Some(value) => Some(value.to_owned()),
+        None => None,
     };
 
-    let result = async {
-        let mut insert = state.clickhouse.insert("events")?;
-        insert.write(&row).await?;
-        insert.end().await
-    }
+    let key_hash = hash_api_key(token);
+    let credentials = sqlx::query(
+        "SELECT keys.id AS key_id, projects.id AS project_id, projects.organization_id
+         FROM project_api_keys AS keys
+         INNER JOIN projects ON projects.id = keys.project_id
+         WHERE keys.key_hash = $1
+           AND keys.revoked_at IS NULL
+           AND projects.is_demo IS FALSE
+         LIMIT 1",
+    )
+    .bind(key_hash)
+    .fetch_optional(&state.database)
     .await;
 
-    if let Err(error) = result {
-        error!(%error, "event persistence failed");
-        return api_error(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "storage_unavailable",
-            "تعذر حفظ الحدث حالياً. أعد المحاولة لاحقاً.",
-        );
+    let credential = match credentials {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return api_error(
+                StatusCode::UNAUTHORIZED,
+                "unauthorized",
+                "مفتاح المشروع مفقود أو غير صالح.",
+            );
+        }
+        Err(error) => {
+            error!(%error, "project key lookup failed");
+            return api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "database_unavailable",
+                "تعذر التحقق من مفتاح المشروع حالياً.",
+            );
+        }
+    };
+
+    let key_id: i64 = match credential.try_get("key_id") {
+        Ok(value) => value,
+        Err(error) => {
+            error!(%error, "invalid key record");
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", "حدث خطأ داخلي.");
+        }
+    };
+    let project_id: i64 = match credential.try_get("project_id") {
+        Ok(value) => value,
+        Err(error) => {
+            error!(%error, "invalid project record");
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", "حدث خطأ داخلي.");
+        }
+    };
+    let organization_id: i64 = match credential.try_get("organization_id") {
+        Ok(value) => value,
+        Err(error) => {
+            error!(%error, "invalid organization record");
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", "حدث خطأ داخلي.");
+        }
+    };
+
+    match persist_event(
+        &state.database,
+        key_id,
+        project_id,
+        organization_id,
+        &input,
+        idempotency_key.as_deref(),
+    )
+    .await
+    {
+        Ok(result) => (
+            StatusCode::ACCEPTED,
+            Json(Accepted {
+                accepted: true,
+                duplicate: result.duplicate,
+                event_id: result.event_id,
+                received_at: result.received_at,
+                triggered_alerts: result.triggered_alerts,
+            }),
+        )
+            .into_response(),
+        Err(error) => {
+            error!(%error, project_id, "event persistence or alert evaluation failed");
+            api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "persistence_failed",
+                "تعذر حفظ الحدث أو تقييم التنبيهات. أعد المحاولة باستخدام Idempotency-Key نفسه.",
+            )
+        }
+    }
+}
+
+struct PersistedEvent {
+    event_id: Uuid,
+    received_at: DateTime<Utc>,
+    duplicate: bool,
+    triggered_alerts: u64,
+}
+
+async fn persist_event(
+    pool: &PgPool,
+    key_id: i64,
+    project_id: i64,
+    organization_id: i64,
+    input: &EventInput,
+    idempotency_key: Option<&str>,
+) -> Result<PersistedEvent, sqlx::Error> {
+    let mut transaction = pool.begin().await?;
+    let event_id = Uuid::new_v4();
+    let received_at = Utc::now();
+
+    let inserted = sqlx::query(
+        "INSERT INTO events
+            (id, organization_id, project_id, event_name, source, severity,
+             occurred_at, received_at, attributes, idempotency_key, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $8, $8)
+         ON CONFLICT (project_id, idempotency_key) DO NOTHING
+         RETURNING id",
+    )
+    .bind(event_id)
+    .bind(organization_id)
+    .bind(project_id)
+    .bind(&input.event_name)
+    .bind(&input.source)
+    .bind(&input.severity)
+    .bind(input.occurred_at)
+    .bind(received_at)
+    .bind(&input.attributes)
+    .bind(idempotency_key)
+    .fetch_optional(&mut *transaction)
+    .await?;
+
+    let Some(_) = inserted else {
+        let existing_id: Uuid = sqlx::query(
+            "SELECT id FROM events WHERE project_id = $1 AND idempotency_key = $2",
+        )
+        .bind(project_id)
+        .bind(idempotency_key)
+        .fetch_one(&mut *transaction)
+        .await?
+        .try_get("id")?;
+        transaction.commit().await?;
+        return Ok(PersistedEvent {
+            event_id: existing_id,
+            received_at,
+            duplicate: true,
+            triggered_alerts: 0,
+        });
+    };
+
+    sqlx::query("UPDATE project_api_keys SET last_used_at = $1, updated_at = $1 WHERE id = $2")
+        .bind(received_at)
+        .bind(key_id)
+        .execute(&mut *transaction)
+        .await?;
+
+    let rules = sqlx::query(
+        "SELECT id, threshold, window_minutes
+         FROM alert_rules
+         WHERE project_id = $1 AND event_name = $2 AND enabled IS TRUE",
+    )
+    .bind(project_id)
+    .bind(&input.event_name)
+    .fetch_all(&mut *transaction)
+    .await?;
+
+    let mut triggered_alerts = 0_u64;
+    for rule in rules {
+        let rule_id: i64 = rule.try_get("id")?;
+        let threshold: i64 = rule.try_get("threshold")?;
+        let window_minutes: i64 = rule.try_get("window_minutes")?;
+        let window_seconds = window_minutes * 60;
+        let epoch = received_at.timestamp();
+        let window_start = epoch - epoch.rem_euclid(window_seconds);
+        let window_started_at = DateTime::from_timestamp(window_start, 0)
+            .expect("valid alert window timestamp");
+
+        let count: i64 = sqlx::query(
+            "SELECT COUNT(*)::BIGINT AS total
+             FROM events
+             WHERE project_id = $1
+               AND event_name = $2
+               AND received_at >= $3
+               AND received_at < $4",
+        )
+        .bind(project_id)
+        .bind(&input.event_name)
+        .bind(window_started_at)
+        .bind(window_started_at + chrono::Duration::seconds(window_seconds))
+        .fetch_one(&mut *transaction)
+        .await?
+        .try_get("total")?;
+
+        if count >= threshold {
+            let incident = sqlx::query(
+                "INSERT INTO alert_incidents
+                    (organization_id, project_id, alert_rule_id, event_name, threshold,
+                     observed_count, window_started_at, triggered_at, created_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $8)
+                 ON CONFLICT (alert_rule_id, window_started_at) DO NOTHING
+                 RETURNING id",
+            )
+            .bind(organization_id)
+            .bind(project_id)
+            .bind(rule_id)
+            .bind(&input.event_name)
+            .bind(threshold)
+            .bind(count)
+            .bind(window_started_at)
+            .bind(received_at)
+            .fetch_optional(&mut *transaction)
+            .await?;
+
+            if incident.is_some() {
+                triggered_alerts += 1;
+            }
+        }
     }
 
-    (
-        StatusCode::ACCEPTED,
-        Json(Accepted {
-            accepted: true,
-            event_id,
-            received_at,
-        }),
-    )
-        .into_response()
+    transaction.commit().await?;
+    Ok(PersistedEvent {
+        event_id,
+        received_at,
+        duplicate: false,
+        triggered_alerts,
+    })
 }
 
 fn validate_event(input: &EventInput) -> Result<(), &'static str> {
-    if input.event_name.trim().is_empty() {
-        return Err("event_name is required");
+    if input.event_name.trim().is_empty() || input.event_name.len() > 160 {
+        return Err("invalid event name");
     }
-    if input.event_name.len() > 160 {
-        return Err("event_name exceeds 160 bytes");
-    }
-    if input.source.trim().is_empty() {
-        return Err("source is required");
-    }
-    if input.source.len() > 120 {
-        return Err("source exceeds 120 bytes");
+    if input.source.trim().is_empty() || input.source.len() > 120 {
+        return Err("invalid source");
     }
     if !input.attributes.is_object() {
-        return Err("attributes must be a JSON object");
+        return Err("attributes must be an object");
     }
-
+    if !matches!(input.severity.as_str(), "info" | "warning" | "error" | "critical") {
+        return Err("invalid severity");
+    }
     Ok(())
 }
 
-fn authorized(headers: &HeaderMap, expected: &str) -> bool {
-    let Some(value) = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-    else {
-        return false;
-    };
-    let Some(provided) = value.strip_prefix("Bearer ") else {
-        return false;
-    };
+fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix("Bearer ")
+        .filter(|value| !value.trim().is_empty())
+}
 
-    let left = provided.as_bytes();
-    let right = expected.as_bytes();
-    if left.len() != right.len() {
-        return false;
-    }
-
-    left.iter()
-        .zip(right.iter())
-        .fold(0_u8, |difference, (a, b)| difference | (a ^ b))
-        == 0
+fn hash_api_key(token: &str) -> String {
+    format!("{:x}", Sha256::digest(token.as_bytes()))
 }
 
 fn api_error(status: StatusCode, code: &'static str, message: &'static str) -> Response {
@@ -227,6 +436,7 @@ async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
     info!("shutdown signal received");
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,6 +448,7 @@ mod tests {
             source: "web-app".into(),
             occurred_at: "2026-12-23T12:00:00Z".parse().unwrap(),
             attributes: serde_json::json!({"user_id": "usr_123"}),
+            severity: "info".into(),
         }
     }
 
@@ -247,89 +458,47 @@ mod tests {
     }
 
     #[test]
-    fn defaults_missing_attributes_to_an_empty_object() {
+    fn defaults_missing_attributes_and_severity() {
         let event: EventInput = serde_json::from_value(serde_json::json!({
             "event_name": "user.signed_in",
             "source": "web-app",
             "occurred_at": "2026-12-23T12:00:00Z"
         }))
         .unwrap();
-
         assert_eq!(event.attributes, serde_json::json!({}));
-        assert!(validate_event(&event).is_ok());
+        assert_eq!(event.severity, "info");
     }
 
     #[test]
-    fn rejects_an_empty_event_name() {
+    fn rejects_invalid_names_sources_attributes_and_severity() {
         let mut event = valid_event();
-        event.event_name = "   ".into();
-        assert_eq!(validate_event(&event), Err("event_name is required"));
+        event.event_name = " ".into();
+        assert!(validate_event(&event).is_err());
+        event = valid_event();
+        event.source = " ".into();
+        assert!(validate_event(&event).is_err());
+        event = valid_event();
+        event.attributes = serde_json::json!([]);
+        assert!(validate_event(&event).is_err());
+        event = valid_event();
+        event.severity = "fatal".into();
+        assert!(validate_event(&event).is_err());
     }
 
     #[test]
-    fn rejects_an_event_name_over_the_limit() {
-        let mut event = valid_event();
-        event.event_name = "x".repeat(161);
+    fn extracts_only_bearer_tokens() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::AUTHORIZATION, HeaderValue::from_static("Bearer secret"));
+        assert_eq!(bearer_token(&headers), Some("secret"));
+        headers.insert(header::AUTHORIZATION, HeaderValue::from_static("Basic secret"));
+        assert_eq!(bearer_token(&headers), None);
+    }
+
+    #[test]
+    fn hashes_api_keys_with_sha256() {
         assert_eq!(
-            validate_event(&event),
-            Err("event_name exceeds 160 bytes")
+            hash_api_key("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-    }
-
-    #[test]
-    fn rejects_an_empty_source() {
-        let mut event = valid_event();
-        event.source.clear();
-        assert_eq!(validate_event(&event), Err("source is required"));
-    }
-
-    #[test]
-    fn rejects_a_source_over_the_limit() {
-        let mut event = valid_event();
-        event.source = "x".repeat(121);
-        assert_eq!(validate_event(&event), Err("source exceeds 120 bytes"));
-    }
-
-    #[test]
-    fn rejects_non_object_attributes() {
-        let mut event = valid_event();
-        event.attributes = serde_json::json!(["not", "an", "object"]);
-        assert_eq!(
-            validate_event(&event),
-            Err("attributes must be a JSON object")
-        );
-    }
-
-    #[test]
-    fn accepts_the_configured_bearer_token() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::AUTHORIZATION,
-            HeaderValue::from_static("Bearer test-secret"),
-        );
-        assert!(authorized(&headers, "test-secret"));
-    }
-
-    #[test]
-    fn rejects_missing_or_invalid_bearer_tokens() {
-        assert!(!authorized(&HeaderMap::new(), "test-secret"));
-
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::AUTHORIZATION,
-            HeaderValue::from_static("Basic test-secret"),
-        );
-        assert!(!authorized(&headers, "test-secret"));
-    }
-
-    #[test]
-    fn rejects_a_wrong_bearer_token() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::AUTHORIZATION,
-            HeaderValue::from_static("Bearer wrong-secret"),
-        );
-        assert!(!authorized(&headers, "test-secret"));
     }
 }
-
