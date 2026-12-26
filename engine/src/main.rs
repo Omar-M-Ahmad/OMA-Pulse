@@ -320,7 +320,8 @@ async fn persist_event(
     let rules = sqlx::query(
         "SELECT id, threshold, window_minutes
          FROM alert_rules
-         WHERE project_id = $1 AND event_name = $2 AND enabled IS TRUE",
+         WHERE project_id = $1 AND event_name = $2 AND enabled IS TRUE
+         FOR UPDATE",
     )
     .bind(project_id)
     .bind(&input.event_name)
@@ -335,7 +336,7 @@ async fn persist_event(
         let window_seconds = i64::from(window_minutes) * 60;
         let epoch = received_at.timestamp();
         let window_start = epoch - epoch.rem_euclid(window_seconds);
-        let window_started_at = DateTime::from_timestamp(window_start, 0)
+        let window_started_at = DateTime::<Utc>::from_timestamp(window_start, 0)
             .expect("valid alert window timestamp");
 
         let count: i64 = sqlx::query(
