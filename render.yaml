@@ -29,12 +29,12 @@ services:
       - key: CACHE_STORE
         value: array
       - key: SESSION_DRIVER
-        value: file
+        value: database
       - key: DB_CONNECTION
         value: pgsql
       - key: DB_URL
         sync: false
       - key: PULSE_CONTROL_PLANE_ENABLED
-        value: "false"
+        value: "true"
       - key: QUEUE_CONNECTION
         value: sync
