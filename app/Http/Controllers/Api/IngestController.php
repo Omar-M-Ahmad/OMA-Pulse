@@ -15,11 +15,13 @@ class IngestController extends Controller
         abort_unless(is_string($authorization) && str_starts_with($authorization, 'Bearer '), 401);
 
         try {
+            $headers = ['Authorization' => $authorization];
+            if ($request->hasHeader('Idempotency-Key')) {
+                $headers['Idempotency-Key'] = (string) $request->header('Idempotency-Key');
+            }
+
             $response = Http::acceptJson()
-                ->withHeaders([
-                    'Authorization' => $authorization,
-                    'Idempotency-Key' => (string) $request->header('Idempotency-Key', ''),
-                ])
+                ->withHeaders($headers)
                 ->timeout(8)
                 ->post(rtrim((string) config('pulse.engine_url'), '/').'/v1/events', $request->json()->all());
 
