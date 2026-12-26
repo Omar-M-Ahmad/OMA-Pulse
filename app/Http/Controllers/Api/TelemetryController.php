@@ -25,7 +25,7 @@ class TelemetryController extends Controller
         return response()->json([
             'data' => [
                 'metrics' => [
-                    'projects' => $request->user()->organization->projects()->where('is_demo', false)->count(),
+                    'projects' => $request->user()->organization->projects()->whereRaw('is_demo IS FALSE')->count(),
                     'total' => (clone $base)->count(),
                     'errors' => (clone $base)->whereIn('severity', ['error', 'critical'])->count(),
                     'critical' => (clone $base)->where('severity', 'critical')->count(),
