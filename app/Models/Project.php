@@ -9,4 +9,6 @@ class Project extends Model {
     public function organization(): BelongsTo { return $this->belongsTo(Organization::class); }
     public function apiKeys(): HasMany { return $this->hasMany(ProjectApiKey::class); }
     public function alertRules(): HasMany { return $this->hasMany(AlertRule::class); }
+    public function events(): HasMany { return $this->hasMany(TelemetryEvent::class); }
+    public function incidents(): HasMany { return $this->hasMany(AlertIncident::class); }
 }
