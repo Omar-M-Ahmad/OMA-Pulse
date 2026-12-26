@@ -21,6 +21,7 @@ class AlertRuleController extends Controller
     public function store(Request $request, Project $project): JsonResponse
     {
         $this->authorizeProject($request, $project);
+        abort_unless(! $project->is_demo, 422, 'لا يمكن ربط قواعد فعلية بمشاريع المحاكاة.');
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -49,6 +50,7 @@ class AlertRuleController extends Controller
     {
         $this->authorizeProject($request, $project);
         abort_unless($rule->project_id === $project->id, 404);
+        abort_unless(! $project->is_demo, 422, 'لا يمكن تعديل قواعد مشاريع المحاكاة.');
 
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:120'],
@@ -78,6 +80,7 @@ class AlertRuleController extends Controller
     {
         $this->authorizeProject($request, $project);
         abort_unless($rule->project_id === $project->id, 404);
+        abort_unless(! $project->is_demo, 422, 'لا يمكن حذف قواعد مشاريع المحاكاة.');
 
         $rule->delete();
 
