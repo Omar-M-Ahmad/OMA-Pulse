@@ -112,3 +112,5 @@ body { min-width: 320px; min-height: 100vh; margin: 0; background: #0E1013; }
 @media(max-width:650px){.settings-edit-grid{grid-template-columns:1fr}.settings-edit-form{padding:14px}.settings-edit-form .primary-btn{width:100%}}
 
 .demo-project-tag{border-color:#f5c54244!important;background:#f5c54212!important;color:#f5c542!important}
+
+.project-card-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.project-card-actions .project-footnote{margin:0!important}
