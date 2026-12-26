@@ -5,6 +5,8 @@ use App\Http\Controllers\DemoDashboardController;
 use App\Http\Controllers\Api\AlertRuleController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DemoController;
+use App\Http\Controllers\Api\IngestController;
+use App\Http\Controllers\Api\TelemetryController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Middleware\EnsureControlPlaneEnabled;
@@ -38,7 +40,7 @@ Route::middleware('auth')->prefix('app')->group(function (): void {
 
 Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(function (): void {
     Route::post('/ingest/v1/events', [IngestController::class, 'store'])
-        ->withoutMiddleware(\\Illuminate\\Foundation\\Http\\Middleware\\ValidateCsrfToken::class)
+        ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
         ->middleware('throttle:120,1');
     Route::middleware('guest')->group(function (): void {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
