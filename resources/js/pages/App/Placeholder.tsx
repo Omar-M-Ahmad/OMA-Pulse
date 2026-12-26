@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from '@inertiajs/react';
-import { Activity, Bell, Check, Copy, Plus, RadioTower, Settings, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Activity, Bell, Check, Copy, Pencil, Plus, RadioTower, Settings, ShieldCheck, Trash2, X } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
 import { copyText } from '../../lib/clipboard';
@@ -56,6 +56,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedProject, setSelectedProject] = useState<number | null>(null);
   const [form, setForm] = useState({ name: '', event_name: '', threshold: '5', window_minutes: '10' });
@@ -105,8 +106,10 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
     setBusy(true);
     setError('');
     try {
-      await api(`/api/projects/${selectedProject}/alert-rules`, {
-        method: 'POST',
+      await api(editingRuleId
+        ? `/api/projects/${selectedProject}/alert-rules/${editingRuleId}`
+        : `/api/projects/${selectedProject}/alert-rules`, {
+        method: editingRuleId ? 'PATCH' : 'POST',
         body: JSON.stringify({
           ...form,
           threshold: Number(form.threshold),
@@ -114,14 +117,23 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
         }),
       });
       setShowForm(false);
+      setEditingRuleId(null);
       setForm({ name: '', event_name: '', threshold: '5', window_minutes: '10' });
-      setNotice('تم إنشاء قاعدة التنبيه وحفظها.');
+      setNotice(editingRuleId ? 'تم تحديث قاعدة التنبيه.' : 'تم إنشاء قاعدة التنبيه وحفظها.');
       await loadProjects();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'تعذر إنشاء قاعدة التنبيه.');
     } finally {
       setBusy(false);
     }
+  }
+
+  function editRule(rule: Rule) {
+    setEditingRuleId(rule.id);
+    setSelectedProject(rule.project_id);
+    setForm({ name: rule.name, event_name: rule.event_name, threshold: String(rule.threshold), window_minutes: String(rule.window_minutes) });
+    setShowForm(true);
+    setError('');
   }
 
   async function toggleRule(rule: Rule) {
@@ -274,6 +286,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
                     <p className="rule-project">المشروع: {project?.name || 'مشروع غير معروف'}</p>
                     {!isDemo && (
                       <div className="rule-actions">
+                        <button className="secondary-btn" onClick={() => editRule(rule)}><Pencil size={14} /> تعديل</button>
                         <button className="secondary-btn" onClick={() => void toggleRule(rule)}>{rule.enabled ? 'إيقاف القاعدة' : 'تفعيل القاعدة'}</button>
                         <button className="icon-action danger" onClick={() => void deleteRule(rule)} aria-label={`حذف ${rule.name}`}><Trash2 size={16} /></button>
                       </div>
@@ -351,7 +364,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
       {showForm && kind === 'alerts' && !isDemo && (
         <div className="modal-backdrop" onClick={() => setShowForm(false)}>
           <section className="dialog-card" role="dialog" aria-modal="true" aria-labelledby="rule-form-title" onClick={(event) => event.stopPropagation()}>
-            <div className="dialog-heading"><h2 id="rule-form-title">إنشاء قاعدة تنبيه</h2><button onClick={() => setShowForm(false)} aria-label="إغلاق"><X /></button></div>
+            <div className="dialog-heading"><h2 id="rule-form-title">{editingRuleId ? 'تعديل قاعدة التنبيه' : 'إنشاء قاعدة تنبيه'}</h2><button onClick={() => setShowForm(false)} aria-label="إغلاق"><X /></button></div>
             <form className="auth-form" onSubmit={createRule}>
               <label>المشروع<select required value={selectedProject ?? ''} onChange={(event) => setSelectedProject(Number(event.target.value))}>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>
               <label>اسم القاعدة<input required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="مثال: ارتفاع أخطاء الدفع" /></label>
@@ -361,7 +374,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
                 <label>الفترة بالدقائق<input required type="number" min="1" max="1440" value={form.window_minutes} onChange={(event) => setForm({ ...form, window_minutes: event.target.value })} /></label>
               </div>
               {error && <p className="form-error" role="alert">{error}</p>}
-              <button className="primary-btn full" disabled={busy || !selectedProject}>{busy ? 'جارٍ الحفظ…' : 'حفظ قاعدة التنبيه'}</button>
+              <button className="primary-btn full" disabled={busy || !selectedProject}>{busy ? 'جارٍ الحفظ…' : editingRuleId ? 'حفظ التعديلات' : 'حفظ قاعدة التنبيه'}</button>
             </form>
           </section>
         </div>
