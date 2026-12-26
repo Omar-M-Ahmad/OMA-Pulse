@@ -1,4 +1,4 @@
-FROM rust:1.85-bookworm AS engine
+FROM rust:1.94-bookworm AS engine
 WORKDIR /engine
 COPY engine/Cargo.toml ./
 COPY engine/src ./src
