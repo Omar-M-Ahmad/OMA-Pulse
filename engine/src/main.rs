@@ -517,7 +517,7 @@ mod tests {
             "CREATE TEMP TABLE alert_rules (id BIGINT PRIMARY KEY, project_id BIGINT NOT NULL, event_name TEXT NOT NULL, threshold INTEGER NOT NULL, window_minutes INTEGER NOT NULL, enabled BOOLEAN NOT NULL)",
             "CREATE TEMP TABLE alert_incidents (id BIGSERIAL PRIMARY KEY, organization_id BIGINT NOT NULL, project_id BIGINT NOT NULL, alert_rule_id BIGINT NOT NULL, event_name TEXT NOT NULL, threshold INTEGER NOT NULL, observed_count BIGINT NOT NULL, window_started_at TIMESTAMPTZ NOT NULL, triggered_at TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL, UNIQUE(alert_rule_id, window_started_at))",
             "INSERT INTO projects (id, organization_id, is_demo) VALUES (10, 20, FALSE), (11, 20, TRUE)",
-            "INSERT INTO project_api_keys (id, project_id, key_hash) VALUES (1, 10, '2bb80d537b1da3e38bd30361aa855686bde0baac4c7b1e5c4f3c7e7e6e5e8f6e'), (2, 10, 'revoked-hash'), (3, 11, 'demo-hash')",
+            "INSERT INTO project_api_keys (id, project_id, key_hash) VALUES (1, 10, '2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b'), (2, 10, '4bb47f186df233e48b09d241ee4defb821add0c35ac8311469fe1522c6813dd5'), (3, 11, '2a97516c354b68848cdbd8f54a226a0a55b21ed138e207ad6c5cbb9c00aa5aea')",
             "UPDATE project_api_keys SET revoked_at = NOW() WHERE id = 2",
             "INSERT INTO alert_rules (id, project_id, event_name, threshold, window_minutes, enabled) VALUES (1, 10, 'payment.failed', 2, 5, TRUE)",
         ] {
