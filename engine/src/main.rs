@@ -333,8 +333,8 @@ async fn persist_event(
     let mut triggered_alerts = 0_u64;
     for rule in rules {
         let rule_id: i64 = rule.try_get("id")?;
-        let threshold: i64 = rule.try_get("threshold")?;
-        let window_minutes: i64 = rule.try_get("window_minutes")?;
+        let threshold: i32 = rule.try_get("threshold")?;
+        let window_minutes: i32 = rule.try_get("window_minutes")?;
         let window_seconds = window_minutes * 60;
         let epoch = received_at.timestamp();
         let window_start = epoch - epoch.rem_euclid(window_seconds);
@@ -357,7 +357,7 @@ async fn persist_event(
         .await?
         .try_get("total")?;
 
-        if count >= threshold {
+        if count >= i64::from(threshold) {
             let incident = sqlx::query(
                 "INSERT INTO alert_incidents
                     (organization_id, project_id, alert_rule_id, event_name, threshold,
