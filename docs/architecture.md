@@ -27,7 +27,7 @@
 - عزل المؤسسة مطبق في استعلامات قراءة الأحداث والحوادث.
 - لا تعاد استجابة نجاح قبل تأكيد الحفظ وتقييم القواعد.
 - فشل التقييم يؤدي إلى rollback للحدث أيضاً؛ إعادة المحاولة تكون آمنة عند استخدام Idempotency-Key.
-- اتصال SQLx يعطل statement cache لتوافق PgBouncer/Neon transaction pooling.
+- اتصال SQLx يعطل statement cache لتوافق PgBouncer/Neon transaction pooling، ويستخدم TLS verify-full عند الاتصال بـ Neon.
 - محرك Rust يعمل داخل حاوية Render نفسها على loopback؛ لا توجد خدمة عامة منفصلة أو تكلفة استضافة جديدة.
 
 ## حدود مقصودة للنسخة الحالية
