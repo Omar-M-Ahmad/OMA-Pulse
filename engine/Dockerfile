@@ -9,6 +9,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=builder /app/target/release/oma-pulse-engine /usr/local/bin/oma-pulse-engine
 ENV ENGINE_HOST=0.0.0.0 ENGINE_PORT=8081
-EXPOSE 8080
+EXPOSE 8081
 USER 10001:10001
 CMD ["oma-pulse-engine"]
