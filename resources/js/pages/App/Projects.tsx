@@ -23,7 +23,8 @@ export default function Projects({ auth, organization, isDemo }: Props) {
   const [secret, setSecret] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);\n  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   async function load() {
     try {
