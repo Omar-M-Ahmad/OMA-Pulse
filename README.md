@@ -25,7 +25,7 @@
 
 ## تشغيل محلي
 
-المتطلبات: PHP 8.3+، Composer 2، Node.js 22+، npm، Rust 1.85+، Docker Compose.
+المتطلبات: PHP 8.3+، Composer 2، Node.js 22+، npm، Rust 1.94+، Docker Compose.
 
 1. استنسخ المستودع:
    `git clone https://github.com/Omar-M-Ahmad/OMA-Pulse.git`
