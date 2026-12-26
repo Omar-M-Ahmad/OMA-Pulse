@@ -83,7 +83,7 @@ export default function Placeholder({ auth, organization, isDemo, kind }: Props)
   async function loadProjects() {
     const response = await api<{ data: Project[] }>('/api/projects');
     setProjects(response.data);
-    const liveProjects = response.data.filter((project) => !project.is_demo);
+    const liveProjects = response.data.filter((project) => isDemo ? project.is_demo : !project.is_demo);
     setSelectedProject((current) => current && liveProjects.some((project) => project.id === current)
       ? current
       : liveProjects[0]?.id ?? null);
