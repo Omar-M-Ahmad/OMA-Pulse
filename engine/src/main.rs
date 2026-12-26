@@ -14,7 +14,7 @@ use sqlx::{
 };
 use std::{env, net::SocketAddr, str::FromStr, time::Duration};
 use tower_http::trace::TraceLayer;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -103,6 +103,24 @@ async fn main() {
         .max_connections(5)
         .acquire_timeout(Duration::from_secs(30))
         .connect_lazy_with(options);
+
+    let readiness_pool = database.clone();
+    tokio::spawn(async move {
+        let mut retry_delay = Duration::from_secs(2);
+        loop {
+            match sqlx::query("SELECT 1").execute(&readiness_pool).await {
+                Ok(_) => {
+                    info!("PostgreSQL connection ready");
+                    break;
+                }
+                Err(error) => {
+                    warn!(%error, "PostgreSQL readiness probe failed");
+                    tokio::time::sleep(retry_delay).await;
+                    retry_delay = (retry_delay * 2).min(Duration::from_secs(30));
+                }
+            }
+        }
+    });
 
     let state = AppState { database };
     let max_bytes = env::var("MAX_EVENT_BYTES")
