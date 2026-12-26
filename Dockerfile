@@ -2,6 +2,8 @@ FROM rust:1.94-alpine AS engine
 RUN apk add --no-cache build-base
 WORKDIR /engine
 COPY engine/Cargo.toml ./
+RUN mkdir src && printf 'fn main() {}\\n' > src/main.rs && cargo build --release
+RUN rm -rf src
 COPY engine/src ./src
 RUN cargo build --release
 
