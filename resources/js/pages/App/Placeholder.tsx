@@ -37,6 +37,7 @@ type Event = {
   source: string;
   message: string;
   occurred_at: string;
+  received_at?: string;
   is_simulated: boolean;
   project_name?: string;
 };
