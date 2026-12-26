@@ -59,6 +59,7 @@ Route::prefix('api')->middleware(EnsureControlPlaneEnabled::class)->group(functi
         Route::patch('/settings/organization', [SettingsController::class, 'updateOrganization']);
         Route::get('/projects', [ProjectController::class, 'index']);
         Route::post('/projects', [ProjectController::class, 'store']);
+        Route::patch('/projects/{project}', [ProjectController::class, 'update']);
         Route::delete('/projects/{project}', [ProjectController::class, 'destroy']);
         Route::post('/projects/{project}/keys/rotate', [ProjectController::class, 'rotateKey']);
         Route::get('/projects/{project}/alert-rules', [AlertRuleController::class, 'index']);
