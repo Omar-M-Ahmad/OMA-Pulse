@@ -36,5 +36,11 @@ services:
         sync: false
       - key: PULSE_CONTROL_PLANE_ENABLED
         value: "true"
+      - key: PULSE_ENGINE_URL
+        value: http://127.0.0.1:8081
+      - key: RUST_LOG
+        value: info
+      - key: MAX_EVENT_BYTES
+        value: "65536"
       - key: QUEUE_CONNECTION
         value: sync
