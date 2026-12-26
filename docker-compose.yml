@@ -12,6 +12,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  engine:
+    build:
+      context: ./engine
+      dockerfile: Dockerfile
+    environment:
+      ENGINE_HOST: 0.0.0.0
+      ENGINE_PORT: 8081
+      DB_URL: postgresql://pulse:local-pulse-password@postgres:5432/pulse
+      RUST_LOG: info
+      MAX_EVENT_BYTES: 65536
+    ports: ["8081:8081"]
+    depends_on:
+      postgres:
+        condition: service_healthy
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes"]
